@@ -9,6 +9,7 @@ import { apply, cancelApplication, decideApplications, applicationNote, updateEx
 import { activity, manageList, manageDetail, report, overview } from './queries.mjs';
 import { HttpError, requireThat, uuid } from './validation.mjs';
 import { one } from './records.mjs';
+import { registerReviewerRoutes } from './reviewer.mjs';
 import { registerBusinessRoutes } from './business.mjs';
 import { STICKERS } from '../app/data/catalog.ts';
 
@@ -18,7 +19,7 @@ const routes=[];
 function route(method,pattern,fn,auth=true) { routes.push({method,pattern,fn,auth}); }
 const staticFiles=new Map([['js','text/javascript'],['css','text/css'],['svg','image/svg+xml'],['png','image/png'],
   ['webp','image/webp'],['jpg','image/jpeg'],['jpeg','image/jpeg'],['woff2','font/woff2']]);
-const shellPaths=/^\/(?:|about|how-it-works|explore|experiences(?:\/[a-z0-9-]+)?|rewards(?:\/[a-z0-9-]+)?|brands|faq|login|my(?:\/[a-z-]+)?|admin|styleguide|campaign-ops|business(?:\/[a-z0-9-]+)*)(?:\/)?$/;
+const shellPaths=/^\/(?:|about|how-it-works|explore|experiences(?:\/[a-z0-9-]+)?|rewards(?:\/[a-z0-9-]+)?|brands|faq|login|my(?:\/[a-z0-9-]+)*|admin|styleguide|campaign-ops|business(?:\/[a-z0-9-]+)*)(?:\/)?$/;
 async function readBody(req) {
   if(!String(req.headers['content-type']).startsWith('application/json'))throw new HttpError(415,'CONTENT_TYPE','JSON 요청이 필요해요.');
   const chunks=[];
@@ -86,6 +87,7 @@ route('POST',/^\/admin\/stamps\/adjust$/,({tx,actor,b})=>adjustStamps(tx,actor,b
 route('GET',/^\/admin\/overview$/,({tx,actor,now})=>overview(tx,actor,now));
 
 registerBusinessRoutes(route);
+registerReviewerRoutes(route);
 
 export function createAppServer(db,{mode,clock=()=>new Date(),root=process.cwd(),reportError=()=>{}}={}) {
   if(!['development','test'].includes(mode)||process.env.NODE_ENV==='production'||process.env.STAMPY_ENV==='production')throw new Error('Phase 02 server is restricted to development/test.');
@@ -106,12 +108,13 @@ export function createAppServer(db,{mode,clock=()=>new Date(),root=process.cwd()
         if(url.pathname.startsWith('/STAMPY/')){
           const relative=decodeURIComponent(url.pathname.slice('/STAMPY'.length));
           if(shellPaths.test(relative)){
-            const html=(await readFile(resolve(root,'.stampy-local/web/index.html'),'utf8')).replace('<head>','<head>\n<meta name="stampy-phase02" content="local"><link rel="stylesheet" href="/STAMPY/assets/app/phase02.css"><link rel="stylesheet" href="/STAMPY/assets/app/business.css">');
+            const html=(await readFile(resolve(root,'.stampy-local/web/index.html'),'utf8')).replace('<head>','<head>\n<meta name="stampy-phase02" content="local"><link rel="stylesheet" href="/STAMPY/assets/app/phase02.css"><link rel="stylesheet" href="/STAMPY/assets/app/business.css"><link rel="stylesheet" href="/STAMPY/assets/app/reviewer.css">');
             res.writeHead(200,{'content-type':'text/html; charset=utf-8','cache-control':'no-store'});
             return res.end(html);
           }
           if(/^\/(assets|vendor)\/[\w./-]+$/.test(relative)&&!relative.split('/').includes('..')){
             const file=relative==='/assets/app/phase02.css' ? resolve(root,'app/phase02/operations.css') :
+              relative==='/assets/app/reviewer.css' ? resolve(root,'app/reviewer/reviewer.css') :
               relative==='/assets/app/business.css' ? resolve(root,'app/business/business.css') :
               resolve(root,relative.startsWith('/assets/app/')?'.stampy-local/web'+relative:'.'+relative);
             const type=staticFiles.get(file.split('.').pop());
@@ -136,7 +139,7 @@ export function createAppServer(db,{mode,clock=()=>new Date(),root=process.cwd()
           JOIN accounts u ON u.id=s.account_id JOIN account_roles r ON r.account_id=u.id
           LEFT JOIN memberships m ON m.account_id=u.id WHERE s.token_hash=$1 AND s.expires_at>now()`,[hash(token)])).rows[0]:null;
         if(item.auth)requireThat(actor,'개발 계정을 선택해 주세요.',401,'AUTH_REQUIRED');
-        if(/^\/(campaigns|manage|admin|business|me\/)/.test(path))await refreshStates(tx,now);
+        if(/^\/(campaigns|manage|admin|business|reviewer|me\/)/.test(path))await refreshStates(tx,now);
         return item.fn({tx,actor,m:path.match(item.pattern),b:body,req,res,query:url.searchParams,now});
       });
       send(200,{data});

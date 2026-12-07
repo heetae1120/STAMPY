@@ -1,4 +1,6 @@
 
+import { reviewerRestriction } from './reviewer-profile.mjs';
+import { refreshGrowth } from './reviewer-growth.mjs';
 import { randomUUID } from 'node:crypto';
 import { admin, reviewer, manageable, getCampaign } from './campaigns.mjs';
 import { one, audit, notify } from './records.mjs';
@@ -16,6 +18,7 @@ function owner(actor,a) {
 }
 export async function apply(tx,actor,id,b,now) {
   reviewer(actor);
+  requireThat(!await reviewerRestriction(tx,actor.id),'현재 새 체험단 신청이 제한돼 있어요. 운영자에게 문의해 주세요.',403,'ACTIVITY_RESTRICTED');
   const c=await getCampaign(tx,id,true);
   requireThat(c.state==='open' && Date.parse(c.recruit_start)<=Date.parse(now) &&
     Date.parse(now)<Date.parse(c.recruit_end),'모집 중인 체험단에만 신청할 수 있어요.');
@@ -113,9 +116,13 @@ export async function updateExperience(tx,actor,id,b) {
   if(action==='scheduled')requireThat(Date.parse(schedule)>=Date.parse(c.experience_start)&&Date.parse(schedule)<=Date.parse(c.experience_end),'체험 기간 안의 일정을 선택해 주세요.',422,'VALIDATION');
   const tracking=action==='shipped'?text(b.tracking,'tracking',100):old.tracking;
   const row=(await tx.query(`UPDATE operations SET state=$2,scheduled_at=$3,tracking=$4,updated_at=now(),
+    preferred_at=CASE WHEN $2='scheduled' THEN NULL ELSE preferred_at END,
+    shipped_at=CASE WHEN $2='shipped' THEN now() ELSE shipped_at END,
+    received_at=CASE WHEN $2='received' THEN COALESCE(received_at,now()) ELSE received_at END,
+    completed_at=CASE WHEN $2='completed' THEN COALESCE(completed_at,now()) ELSE completed_at END,
     schedule_request=CASE WHEN $2='scheduled' THEN NULL ELSE schedule_request END WHERE application_id=$1
     RETURNING state,scheduled_at,tracking,schedule_request`,[id,action,schedule,tracking])).rows[0];
-  await audit(tx,actor.id,c.id,'experience.state',id,reason,{from:old.state,to:action});
+  await audit(tx,actor.id,c.id,'experience.state',id,reason,{from:old.state,to:action,...(action==='scheduled'?{scheduledAt:schedule}:{})});
   await notify(tx,a.reviewer_id,c.kind==='visit'?'visit_status':'experience_status',c.id,
     action==='scheduled'?'방문 일정이 변경됐어요.':c.kind==='delivery'?'배송·체험 상태가 변경됐어요.':'체험 상태가 변경됐어요.');
   return row;
@@ -139,7 +146,8 @@ export async function submitReview(tx,actor,id,b,now) {
   const reviewId=existing?.id??randomUUID(), revision=(existing?.revision??0)+1;
   await tx.query(`INSERT INTO reviews(id,application_id,status,revision) VALUES($1,$2,'submitted',$3)
     ON CONFLICT(id) DO UPDATE SET status='submitted',revision=excluded.revision`,[reviewId,id,revision]);
-  await tx.query('INSERT INTO review_submissions(review_id,revision,content) VALUES($1,$2,$3)',[reviewId,revision,JSON.stringify(data)]);
+  await tx.query('INSERT INTO review_submissions(review_id,revision,content,submitted_at) VALUES($1,$2,$3,$4)',[reviewId,revision,JSON.stringify(data),now]);
+  await tx.query('DELETE FROM reviewer_review_drafts WHERE application_id=$1',[a.id]);
   await audit(tx,actor.id,c.id,'review.submit',reviewId,revision>1?'리뷰 재제출':'리뷰 제출',{revision});
   return {id:reviewId,revision,status:'submitted'};
 }
@@ -165,10 +173,12 @@ export async function moderate(tx,actor,id,b) {
         [randomUUID(),a.reviewer_id,c.id,id,c.stamps,'리뷰 미션 승인']);
       await notify(tx,a.reviewer_id,'stamps_awarded',c.id,'스탬프 '+c.stamps+'개가 적립됐어요.');
     }
-    await tx.query('INSERT INTO user_stickers(account_id,sticker_id,review_id,campaign_id) VALUES($1,$2,$3,$4) ON CONFLICT(account_id,sticker_id) DO NOTHING',
+    const earned=await tx.query('INSERT INTO user_stickers(account_id,sticker_id,review_id,campaign_id) VALUES($1,$2,$3,$4) ON CONFLICT(account_id,sticker_id) DO NOTHING RETURNING sticker_id',
       [a.reviewer_id,c.sticker_id,id,c.id]);
+    if(earned.rows.length)await notify(tx,a.reviewer_id,'sticker_awarded',c.id,'새로운 스티커를 획득했어요.','sticker:'+a.reviewer_id+':'+c.sticker_id);
   }
   await audit(tx,actor.id,c.id,'review.decision',id,reason||'검수 승인',{decision,revision:r.revision});
+  await refreshGrowth(tx,a.reviewer_id);
   const messages={approved:'리뷰 미션이 승인됐어요.',changes:'리뷰 보완 요청이 도착했어요.',rejected:'리뷰 미션이 반려됐어요.'};
   await notify(tx,a.reviewer_id,'review_'+decision,c.id,messages[decision]);
   return row;

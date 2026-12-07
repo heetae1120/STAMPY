@@ -1,0 +1,62 @@
+
+import { refreshStates, reviewer } from './campaigns.mjs';
+import { ownProfile, saveProfile } from './reviewer-profile.mjs';
+import { applicationDetail, calendar, reviewerDashboard, saveDraft, suggestVisit } from './reviewer-activity.mjs';
+import { bookmarkReminders, bookmarks, recommendations, setBookmark } from './reviewer-discovery.mjs';
+import { announceReviewers, createCase, directory, listCases, policy, replyCase, updateException, updatePolicy, updateRestriction } from './reviewer-admin.mjs';
+import { reminders } from './workflow.mjs';
+import { list, choice } from './validation.mjs';
+
+async function runForReviewer(tx,actor,now){
+  await reminders(tx,actor,now);
+  await bookmarkReminders(tx,actor,now);
+}
+export function runReviewerReminders(db,now=new Date().toISOString()){
+  return db.transaction(async tx=>{
+    await refreshStates(tx,now);
+    const accounts=(await tx.query('SELECT reviewer_id FROM campaign_bookmarks UNION SELECT reviewer_id FROM applications')).rows;
+    for(const row of accounts)await runForReviewer(tx,{id:row.reviewer_id,role:'reviewer'},now);
+  });
+}
+
+export function registerReviewerRoutes(route){
+  route('GET',/^\/reviewer\/profile$/,({tx,actor})=>ownProfile(tx,actor));
+  route('PATCH',/^\/reviewer\/profile$/,({tx,actor,b})=>saveProfile(tx,actor,b));
+  route('GET',/^\/reviewer\/dashboard$/,({tx,actor})=>reviewerDashboard(tx,actor));
+  route('GET',/^\/reviewer\/calendar$/,({tx,actor})=>calendar(tx,actor));
+  route('GET',/^\/reviewer\/recommendations$/,({tx,actor,query,now})=>recommendations(tx,actor,query,now));
+  route('GET',/^\/reviewer\/bookmarks$/,({tx,actor,query})=>bookmarks(tx,actor,query));
+  route('POST',/^\/reviewer\/bookmarks\/([^/]+)$/,({tx,actor,m,b,now})=>setBookmark(tx,actor,m[1],b,now));
+  route('GET',/^\/reviewer\/applications\/([^/]+)$/,({tx,actor,m})=>applicationDetail(tx,actor,m[1]));
+  route('PATCH',/^\/reviewer\/applications\/([^/]+)\/draft$/,({tx,actor,m,b})=>saveDraft(tx,actor,m[1],b));
+  route('POST',/^\/reviewer\/applications\/([^/]+)\/visit$/,({tx,actor,m,b})=>suggestVisit(tx,actor,m[1],b));
+  route('GET',/^\/reviewer\/inbox$/,async({tx,actor,now})=>{
+    reviewer(actor);
+    await runForReviewer(tx,actor,now);
+    return (await tx.query(`SELECT n.*,a.id AS application_id FROM notifications n LEFT JOIN applications a
+      ON a.reviewer_id=n.account_id AND a.campaign_id::text=n.subject WHERE n.account_id=$1 ORDER BY n.created_at DESC,n.id LIMIT 100`,[actor.id])).rows;
+  });
+  route('POST',/^\/reviewer\/inbox\/read-all$/,async({tx,actor})=>{
+    reviewer(actor);
+    await tx.query('UPDATE notifications SET read_at=now() WHERE account_id=$1 AND read_at IS NULL',[actor.id]);
+    return {read:true};
+  });
+  route('PATCH',/^\/reviewer\/inbox\/preferences$/,async({tx,actor,b})=>{
+    reviewer(actor);
+    const muted=list(b.muted,'muted',(value,key)=>choice(value,key,['rewards','discovery','activity','announcements']),4);
+    await tx.query(`INSERT INTO reviewer_profiles(account_id,muted_groups) VALUES($1,$2)
+      ON CONFLICT(account_id) DO UPDATE SET muted_groups=excluded.muted_groups`,[actor.id,muted]);
+    return {muted};
+  });
+  route('GET',/^\/reviewer\/support$/,({tx,actor})=>{reviewer(actor);return listCases(tx,actor);});
+  route('POST',/^\/reviewer\/support$/,({tx,actor,b})=>createCase(tx,actor,b));
+  route('POST',/^\/reviewer\/support\/([^/]+)\/reply$/,({tx,actor,m,b})=>{reviewer(actor);return replyCase(tx,actor,m[1],b);});
+  route('POST',/^\/admin\/reviewer-announcements$/,({tx,actor,b})=>announceReviewers(tx,actor,b));
+  route('GET',/^\/admin\/reviewer-directory$/,({tx,actor})=>directory(tx,actor));
+  route('GET',/^\/admin\/reviewer-policy$/,({tx,actor})=>policy(tx,actor));
+  route('PATCH',/^\/admin\/reviewer-policy\/(recommendation|levels|achievements)\/([a-z0-9-]+)$/,({tx,actor,m,b})=>updatePolicy(tx,actor,m[1],m[2],b));
+  route('PATCH',/^\/admin\/reviewers\/([a-z0-9-]+)\/restriction$/,({tx,actor,m,b})=>updateRestriction(tx,actor,m[1],b));
+  route('PATCH',/^\/admin\/reviewer-applications\/([^/]+)\/exception$/,({tx,actor,m,b})=>updateException(tx,actor,m[1],b));
+  route('GET',/^\/admin\/reviewer-support$/,({tx,actor})=>listCases(tx,actor));
+  route('POST',/^\/admin\/reviewer-support\/([^/]+)\/reply$/,({tx,actor,m,b})=>replyCase(tx,actor,m[1],b));
+}

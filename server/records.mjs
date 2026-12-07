@@ -25,7 +25,16 @@ export async function audit(tx,actor,campaign,action,target,reason,changes={}) {
     WHERE c.id=$1`,[campaign])).rows;
   for(const member of recipients)await notify(tx,member.account_id,'campaign',campaign,member.title+' · '+message);
 }
+export function notificationGroup(kind) {
+  if(/^(stamps_awarded|sticker_awarded|level_up|achievement)$/.test(kind))return 'rewards';
+  if(kind.startsWith('bookmark_'))return 'discovery';
+  if(kind==='announcement')return 'announcements';
+  if(/^(application_received|selected|excluded|visit_status|experience_status|review_approved)$/.test(kind))return 'activity';
+  return null;
+}
 export async function notify(tx,account,kind,subject,message,key=null) {
+  const group=notificationGroup(kind);
+  if(group&&(await tx.query('SELECT 1 FROM reviewer_profiles WHERE account_id=$1 AND $2=ANY(muted_groups)',[account,group])).rows.length)return;
   await tx.query(`INSERT INTO notifications(id,account_id,kind,subject,message,dedupe_key)
     VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT(dedupe_key) DO NOTHING`,[randomUUID(),account,kind,subject,message,key]);
 }

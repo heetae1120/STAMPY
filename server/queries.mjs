@@ -9,7 +9,7 @@ const submissions = `LEFT JOIN reviews r ON r.application_id=a.id
 export async function activity(tx,actor) {
   const id=actor.id;
   const applications=(await tx.query(`SELECT a.*, c.title,c.kind,c.state AS campaign_state,c.review_due,c.details->'mission' AS mission,
-    o.state AS experience_state,o.scheduled_at,o.tracking,
+    o.state AS experience_state,o.scheduled_at,o.tracking,c.recruit_end,c.announce_at,c.details->>'benefit' AS benefit,
     r.id AS review_id,r.status AS review_status,r.revision,s.content,d.reason AS review_reason
     FROM applications a JOIN campaigns c ON c.id=a.campaign_id LEFT JOIN operations o ON o.application_id=a.id
     ${submissions} WHERE a.reviewer_id=$1 ORDER BY a.created_at DESC,a.id`,[id])).rows;
@@ -26,9 +26,10 @@ export async function manageDetail(tx,actor,id,query) {
   const campaign=await getCampaign(tx,id);
   manageable(actor,campaign);
   const q='%'+(query.get('q')??'').slice(0,120)+'%', status=query.get('status')??'';
-  const applicants=(await tx.query(`SELECT a.*, u.nickname,o.state AS experience_state,o.scheduled_at,o.schedule_request,o.tracking,
+  const applicants=(await tx.query(`SELECT a.*, u.nickname,o.state AS experience_state,o.scheduled_at,o.schedule_request,o.preferred_at,o.tracking,
     o.shipping IS NOT NULL AS shipping_registered,
     r.id AS review_id,r.status AS review_status,r.revision,s.content,s.submitted_at,d.reason AS review_reason,
+    CASE WHEN p.preferences->'share'='true'::jsonb THEN jsonb_build_object('avatar',p.preferences->>'avatar','bio',p.preferences->>'bio','region',p.preferences->>'region','categories',p.preferences->'categories','links',p.preferences->'links','rank',l.name) ELSE NULL END AS public_profile,
     (SELECT count(*)::int FROM applications aa JOIN operations oo ON oo.application_id=aa.id WHERE aa.reviewer_id=a.reviewer_id AND oo.state='completed' AND aa.id<>a.id) AS completed,
     (SELECT avg(jsonb_array_length(ss.content->'missions')::float / NULLIF(jsonb_array_length(cc.details->'mission'),0))
      FROM applications aa JOIN campaigns cc ON cc.id=aa.campaign_id JOIN reviews rr ON rr.application_id=aa.id AND rr.status='approved'
@@ -44,6 +45,8 @@ export async function manageDetail(tx,actor,id,query) {
     (SELECT COALESCE(jsonb_agg(jsonb_build_object('revision',rd.revision,'decision',rd.decision,'reason',rd.reason,'at',rd.created_at) ORDER BY rd.revision),'[]'::jsonb)
       FROM review_decisions rd WHERE rd.review_id=r.id) AS decisions
     FROM applications a JOIN accounts u ON u.id=a.reviewer_id LEFT JOIN operations o ON o.application_id=a.id
+    LEFT JOIN reviewer_profiles p ON p.account_id=a.reviewer_id LEFT JOIN reviewer_current_level rl ON rl.reviewer_id=a.reviewer_id
+    LEFT JOIN reviewer_levels l ON l.level=coalesce(rl.level,1)
     ${submissions} WHERE a.campaign_id=$1 AND ($2='' OR a.status=$2)
       AND (u.nickname ILIKE $3 OR a.channel ILIKE $3) ORDER BY a.created_at DESC,a.id`,[id,status,q])).rows;
   const audit=(await tx.query(`SELECT actor_id,action,target,reason,changes,created_at FROM audit_events

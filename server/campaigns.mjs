@@ -130,6 +130,7 @@ export async function publicCampaigns(tx,query,now) {
   const q = query.get('q')?.trim().toLowerCase();
   const region = query.get('region')?.trim();
   const channel = query.get('channel');
+  const day=query.get('day'), minStamps=query.get('minStamps'), eligibility=query.get('eligibility'), sticker=query.get('sticker');
   const window = query.get('window');
   const sort = query.get('sort');
   const lat = query.get('lat'), lng = query.get('lng');
@@ -139,6 +140,10 @@ export async function publicCampaigns(tx,query,now) {
   const remaining = c => Date.parse(c.recruit_end)-Date.parse(now);
   const result = rows.filter(c =>
     filters.every(key => !query.get(key) || query.get(key) === c[key]) &&
+    (!day || c.kind==='visit' && /^[0-6]$/.test(day) && !c.details.visit.excludedDays.includes(Number(day))) &&
+    (!minStamps || c.stamps>=Number(minStamps)) &&
+    (!eligibility || eligibility==='newcomer'&&c.details.eligibility.length===0 || eligibility==='specified'&&c.details.eligibility.length>0) &&
+    (!sticker || c.sticker_id===sticker) &&
     (!channel || c.channels.includes(channel)) && (!region || c.details.region === region) &&
     (!q || [c.title,c.details.brand,c.details.offer,c.details.region].join(' ').toLowerCase().includes(q)) &&
     (!window || window === 'new' && Date.parse(now)-Date.parse(c.published_at) <= 7*86400000 ||
