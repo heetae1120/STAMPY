@@ -19,7 +19,7 @@ export interface Actor {id:string; nickname:string; role:'reviewer'|'business'|'
 export interface Meta {stickers:{id:string;name:string}[]; organizations:{id:string;name:string}[]}
 export interface Campaign extends Record<keyof typeof timing,string> {
   id:string; title:string; state:string; version:number; organization_id:string; kind:Kind; category:keyof typeof categories;
-  quota:number; stamps:number; sticker_id:string; channels:ChannelKey[]; applicants?:number; distanceKm?:number|null;
+  quota:number; stamps:number; sticker_id:string; channels:ChannelKey[]; applicants?:number; distanceKm?:number|null; mapEligible?:boolean;
   application?:{id:string;status:string};
   details:{brand:string;venue:string;image:string;gallery:string[];offer:string;benefit:string;eligibility:string[];conditions:string[];
     mission:string[];keywords:string[];notices:string[];region:string;

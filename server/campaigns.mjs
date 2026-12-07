@@ -40,7 +40,7 @@ export async function getCampaign(tx,id,lock=false) {
   return one(tx,'SELECT * FROM campaigns WHERE id=$1'+(lock?' FOR UPDATE':''),[id]);
 }
 
-export async function writeCampaign(tx,actor,body,id) {
+export async function writeCampaign(tx,actor,body,id,location) {
   requireThat(['admin','business'].includes(actor?.role),'체험단 관리 권한이 필요해요.',403,'FORBIDDEN');
   let existing;
   if (id) {
@@ -50,12 +50,14 @@ export async function writeCampaign(tx,actor,body,id) {
       '검수 중이거나 공개된 캠페인의 모집 조건은 수정할 수 없어요.');
     requireThat(body.version === existing.version,'이미 다른 작업자가 수정했어요. 새로고침해 주세요.',409,'VERSION_CONFLICT');
   }
+  requireThat(!existing?.brand_id || location || actor.role==='admin','사업자 캠페인 화면에서 수정해 주세요.',409,'INVALID_STATE');
   const data = campaignInput(body);
   const org = existing?.organization_id ?? (actor.role === 'business' ? actor.organization_id : text(body.organization_id,'organization_id',80));
   await one(tx,'SELECT id FROM organizations WHERE id=$1',[org]);
   await one(tx,'SELECT id FROM sticker_defs WHERE id=$1',[data.sticker]);
   const key = id ?? randomUUID();
   const fields = [data.title,data.kind,data.category,data.quota,data.stamps,data.sticker,data.allowed,...data.timings,JSON.stringify(data.details)];
+  if(existing?.venue_id && data.kind !== 'visit') await tx.query('UPDATE campaigns SET venue_id=NULL WHERE id=$1',[key]);
   const rows = existing
     ? await tx.query(`UPDATE campaigns SET title=$2,kind=$3,category=$4,quota=$5,stamps=$6,sticker_id=$7,channels=$8,
        recruit_start=$9,recruit_end=$10,announce_at=$11,experience_start=$12,experience_end=$13,review_due=$14,details=$15,version=version+1
@@ -64,6 +66,10 @@ export async function writeCampaign(tx,actor,body,id) {
         announce_at,experience_start,experience_end,review_due,details,slug,organization_id)
        VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17) RETURNING *`,
       [key,...fields,key,org]);
+  if(location){
+    const result=await tx.query('UPDATE campaigns SET brand_id=$2,venue_id=$3 WHERE id=$1 RETURNING *',[key,location.brandId,location.venueId]);
+    rows.rows[0]=result.rows[0];
+  }
   await audit(tx,actor.id,key,existing?'campaign.edit':'campaign.create',key,'체험단 저장',{version:rows.rows[0].version});
   return rows.rows[0];
 }
@@ -112,8 +118,12 @@ function distance(a,b) {
   const half = Math.sin(dy/2)**2+Math.cos(a.latitude*rad)*Math.cos(b.latitude*rad)*Math.sin(dx/2)**2;
   return 6371*2*Math.asin(Math.sqrt(Math.min(1,half)));
 }
+const approvedMap = `EXISTS (SELECT 1 FROM venues v WHERE v.id=c.venue_id AND v.verified AND v.map_approved
+  AND v.profile->>'address'=c.details->'visit'->>'address'
+  AND v.profile->'latitude'=c.details->'visit'->'latitude' AND v.profile->'longitude'=c.details->'visit'->'longitude')`;
+
 export async function publicCampaigns(tx,query,now) {
-  const rows = (await tx.query(`SELECT c.*, count(a.id) FILTER (WHERE a.status<>'cancelled')::int AS applicants
+  const rows = (await tx.query(`SELECT c.*, ${approvedMap} AS "mapEligible", count(a.id) FILTER (WHERE a.status<>'cancelled')::int AS applicants
     FROM campaigns c LEFT JOIN applications a ON a.campaign_id=c.id
     WHERE c.state=ANY($1) GROUP BY c.id`,[publicStates])).rows;
   const filters = ['kind','category','state'];
@@ -134,7 +144,7 @@ export async function publicCampaigns(tx,query,now) {
     (!window || window === 'new' && Date.parse(now)-Date.parse(c.published_at) <= 7*86400000 ||
       window === 'today' && c.state === 'open' && kst(c.recruit_end) === kst(now) ||
       window === 'soon' && c.state === 'open' && remaining(c)>0 && remaining(c)<=72*3600000)
-  ).map(c=>({...c,distanceKm:coordinate && c.details.visit ? distance(coordinate,c.details.visit) : null}));
+  ).map(c=>({...c,distanceKm:coordinate && c.mapEligible && c.details.visit ? distance(coordinate,c.details.visit) : null}));
   const compare = {
     deadline:(a,b)=>Date.parse(a.recruit_end)-Date.parse(b.recruit_end),
     start:(a,b)=>Date.parse(a.recruit_start)-Date.parse(b.recruit_start),

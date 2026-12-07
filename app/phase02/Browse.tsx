@@ -81,7 +81,7 @@ export function CampaignResults({rows,map,query}:{rows:Campaign[];map:boolean;qu
  const [selected,setSelected]=useState<string|null>(null);
  const items=useMemo(()=>rows.flatMap<MapItem>(c=>{
   const v=c.details.visit;
-  if(!v)return [];
+  if(!v||!c.mapEligible)return [];
   const venue:MapItem['venue']={id:c.id,brandId:c.organization_id,name:c.details.venue,category:'other',address:v.address,roadAddress:v.address,
     region:{sido:c.details.region,sigungu:''},latitude:v.latitude,longitude:v.longitude,verificationStatus:'demo',isVerified:false,mapApproved:false,demo:true};
   return [{venue,campaigns:[],distanceKm:c.distanceKm??undefined}];

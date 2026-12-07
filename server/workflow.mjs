@@ -41,6 +41,7 @@ export async function cancelApplication(tx,actor,id) {
   return row;
 }
 export async function decideApplications(tx,actor,campaignId,b) {
+  admin(actor);
   const c=await getCampaign(tx,campaignId,true);
   manageable(actor,c);
   requireThat(c.state==='selecting','선정 중인 체험단에서 처리할 수 있어요.');
@@ -96,7 +97,8 @@ export async function updateExperience(tx,actor,id,b) {
     return {state:old.state,requested:true};
   }
   if(action==='shipping_info'){
-    requireThat(!own&&c.kind==='delivery'&&['pending','preparing'].includes(old.state),'배송 정보를 수정할 수 없어요.');
+    admin(actor);
+    requireThat(c.kind==='delivery'&&['pending','preparing'].includes(old.state),'배송 정보를 수정할 수 없어요.');
     const s=b.shipping;
     requireThat(s&&typeof s==='object','배송 정보를 확인해 주세요.',422,'VALIDATION');
     const shipping={name:text(s.name,'name',80),address:text(s.address,'address',350),phone:text(s.phone,'phone',30)};
@@ -104,6 +106,7 @@ export async function updateExperience(tx,actor,id,b) {
     await audit(tx,actor.id,c.id,'experience.shipping_info',id,'배송 정보 저장');
     return {state:old.state,saved:true};
   }
+  if(actor.role==='business')requireThat(!['received','disputed'].includes(action),'이 상태는 운영자나 리뷰어가 처리해요.',403,'FORBIDDEN');
   requireThat(!own||c.kind==='delivery'&&action==='received','체험 관리 권한이 필요해요.',403,'FORBIDDEN');
   requireThat(moves[c.kind][old.state]?.includes(action),'허용되지 않는 체험 상태 변경이에요.');
   const schedule=action==='scheduled'?date(b.scheduledAt,'scheduledAt'):old.scheduled_at;

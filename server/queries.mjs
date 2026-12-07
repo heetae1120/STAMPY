@@ -28,7 +28,8 @@ export async function manageDetail(tx,actor,id,query) {
   const q='%'+(query.get('q')??'').slice(0,120)+'%', status=query.get('status')??'';
   const applicants=(await tx.query(`SELECT a.*, u.nickname,o.state AS experience_state,o.scheduled_at,o.schedule_request,o.tracking,
     o.shipping IS NOT NULL AS shipping_registered,
-    r.id AS review_id,r.status AS review_status,r.revision,s.content,d.reason AS review_reason,
+    r.id AS review_id,r.status AS review_status,r.revision,s.content,s.submitted_at,d.reason AS review_reason,
+    (SELECT count(*)::int FROM applications aa JOIN operations oo ON oo.application_id=aa.id WHERE aa.reviewer_id=a.reviewer_id AND oo.state='completed') AS completed,
     (SELECT count(*)::int FROM applications aa WHERE aa.reviewer_id=a.reviewer_id AND aa.selected_at IS NOT NULL) AS participated,
     (SELECT count(*)::int FROM applications aa JOIN reviews rr ON rr.application_id=aa.id WHERE aa.reviewer_id=a.reviewer_id AND rr.status='approved') AS approved,
     (SELECT COALESCE(jsonb_agg(h.item ORDER BY h.created_at DESC),'[]'::jsonb) FROM (
