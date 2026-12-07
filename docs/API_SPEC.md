@@ -33,6 +33,22 @@ Node 서버의 실제 경로는 모두 `/api/v1` 아래다. 성공 응답은 `{d
 
 목록은 `q`, `state`, `brand_id`, `venue_id`를 사용하며, 신청과 콘텐츠는 `q`, `status`, `channel`, `history`, `review`로 필터링합니다. 다른 조직 항목은 404, 역할 위반은 403, 이전 버전 쓰기는 409, 검증 실패는 422를 반환합니다. 기존 `/manage/campaigns/:id/selection`의 최종 선정과 `shipping_info`는 운영자 전용입니다. [권한](BUSINESS_PERMISSIONS.md)
 
+## Phase 04 로컬 API
+
+| 경로 | 메서드와 역할 |
+| --- | --- |
+| `/reviewer/profile` | 본인 GET·PATCH |
+| `/reviewer/dashboard`, `/reviewer/calendar`, `/reviewer/recommendations` | 본인 GET 활동·등급·업적·일정·추천 |
+| `/reviewer/bookmarks`, `/reviewer/bookmarks/:campaign` | 본인 GET·POST 찜 조회 및 저장·취소 |
+| `/reviewer/applications/:id`, `/reviewer/applications/:id/draft`, `/reviewer/applications/:id/visit` | 본인 GET 상세, PATCH 초안, POST 방문 희망 |
+| `/reviewer/inbox`, `/reviewer/inbox/read-all`, `/reviewer/inbox/preferences` | 본인 GET 알림, POST 일괄 읽음, PATCH 수신 설정 |
+| `/reviewer/support`, `/reviewer/support/:id/reply` | 본인 GET·POST 문의, 추가 답변 POST |
+| `/admin/reviewer-directory`, `/admin/reviewer-policy`, `/admin/reviewer-support` | 운영자 GET 활동·정책·지원 |
+| `/admin/reviewer-policy/:group/:id`, `/admin/reviewers/:id/restriction`, `/admin/reviewer-applications/:id/exception` | 운영자 PATCH 정책·제한·예외 |
+| `/admin/reviewer-support/:id/reply`, `/admin/reviewer-announcements` | 운영자 POST 문의 처리와 공지 |
+
+기존 `/campaigns`에 `day`, `minStamps`, `eligibility`, `sticker` 필터를 추가했습니다. 본인의 신청·일정·초안·문의 ID는 세션으로 범위를 확인합니다. 공개 동의 프로필은 해당 캠페인의 운영 범위에서만 제공합니다. 기존 리뷰 제출 및 운영자 검수 API를 계속 사용합니다.
+
 ## 운영 목표 API
 
 기본 경로 `/api/v1`. JSON의 단건은 `{data: object}`, 목록은 `{data: [], nextCursor: string|null}`로 반환한다. 커서는 서버가 정렬 키와 마지막 ID를 포함해 발급하며 임의 조작은 거부한다. 기본 20건, 최대 100건은 초기 설계값이다. UTC ISO 8601과 KRW 정수만 사용하고 서버에서 요청·응답 DTO를 검증한다. 다중 필드 오류는 기존 `ApiError` 구조를 유지한다.

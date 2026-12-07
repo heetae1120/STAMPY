@@ -39,6 +39,21 @@
 
 기존 `memberships`, `campaigns`, `applications`, `operations`, `reviews`, `notifications`를 재사용합니다. 사업자 보고서는 운영 상태와 승인 콘텐츠를 조회해 생성합니다. Phase 02 파일형 DB에는 추가 마이그레이션만 적용합니다. 재사용 권리와 실제 주문은 후속 모델에서 관리합니다. [권한](BUSINESS_PERMISSIONS.md)
 
+## Phase 04 리뷰어 스키마
+
+| 모델 | 용도 |
+| --- | --- |
+| `reviewer_profiles` | 계정별 공개 설정, 관심사·지역·채널, 알림 수신 설정, 활동 제한 |
+| `campaign_bookmarks` | 계정·캠페인 조합의 고유한 찜 기록 |
+| `reviewer_review_drafts` | 신청별 임시 저장. 최종 제출 시 기존 리뷰 제출 테이블에 기록 |
+| `operations` 추가 필드 | 희망 방문, 발송·수령·체험 완료 날짜 |
+| `reviewer_levels`, `reviewer_current_level`, `reviewer_level_history` | 등급 정책, 현재 등급, 변경 기록 |
+| `reviewer_achievement_definitions`, `reviewer_achievements` | 업적 정의와 고유 획득 기록 |
+| `reviewer_policy` | 추천 가중치 |
+| `reviewer_cases`, `reviewer_case_replies`, `reviewer_activity_exceptions` | 문의와 답변, 활동 지표에서 제외하는 예외 처리 |
+
+추가 마이그레이션 `003_reviewer_experience.sql`은 기존 원장과 캠페인·사업자 자료에 이어서 적용됩니다. 실데이터 통계와 캘린더는 기존 신청·방문·배송·리뷰·감사 데이터에서 집계합니다. [활동 집계 기준](REVIEWER_ACTIVITY_POLICY.md)
+
 ## 쓰기 경계와 조회 인덱스
 
 - 검수는 신청→리뷰 순서로 잠그고, 승인 시 지갑까지 잠근다. `review:{review_id}`로 이중 지급을 막고 스티커 중복도 독립 제약으로 막는다. 정원은 캠페인 행 잠금으로 모든 선정과 정원 변경을 직렬화한다.

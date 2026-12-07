@@ -12,6 +12,10 @@
 
 사업자 전용 라우트와 운영 UI는 로컬 빌드에서만 포함됩니다. 표준 GitHub Pages 빌드는 기존 데모 어댑터와 별도로 유지합니다. 운영 DB, 실제 인증, API 호스팅과 알림 발송은 운영 준비 단계에서 선택합니다. [사업자 서비스](BUSINESS_PLATFORM.md)
 
+## Phase 04 리뷰어 서비스
+
+리뷰어 화면은 개발 앱의 `/my`와 `/experiences` 내부에서 같은 캠페인·신청·검수·스탬프 원장에 연결됩니다. 프로필과 지원 문의 등 새 쓰기는 전용 API로 분리합니다. 계정 ID와 역할은 기존 개발 세션을 사용합니다. 캘린더와 통계는 원본 활동에서 계산하고 등급 변경·업적처럼 발생을 기록해야 할 항목만 별도 저장합니다. 내부 개발 서버의 일정 작업은 중복 방지 키를 사용해 찜과 리뷰 마감을 확인합니다. [리뷰어 서비스](REVIEWER_PLATFORM.md)
+
 ## 권장 구성
 
 기존 React 19, 자체 라우터와 esbuild를 유지한다. TypeScript Node HTTP API를 도메인별 모듈로 구성하고, 운영 호스트의 동일 출처 `/api/v1`로 제공한다. 첫 후보는 Vercel Pro의 정적 배포·Node Functions와 Supabase의 서울 PostgreSQL·Auth·Storage 조합이다. 서울 리전은 기본 후보로 두고 백업, 로그, 이메일, 지원 경로의 처리 위치도 별도 검토한다. 공급자 계약이나 환경 구성은 1차에서 진행하지 않았다. [Vercel 서울 리전](https://vercel.com/docs/pricing/regional-pricing/icn1) · [Supabase 리전](https://supabase.com/docs/guides/platform/regions)

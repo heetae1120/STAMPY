@@ -14,6 +14,14 @@
 - [API 계약과 프론트 전환](docs/API_SPEC.md) · [인증과 권한](docs/AUTH_PLAN.md)
 - [주문·결제·환불](docs/PAYMENT_PLAN.md) · [개발 로드맵과 테스트](docs/DEVELOPMENT_ROADMAP.md)
 
+## Phase 04 리뷰어 서비스
+
+Node.js 24에서 `npm run dev:phase02`를 실행한 뒤 [개발 계정 선택](http://127.0.0.1:8080/STAMPY/campaign-ops)에서 리뷰어 계정을 선택하세요. [마이페이지](http://127.0.0.1:8080/STAMPY/my)에서 프로필, 찜, 일정, 리뷰 미션, 등급과 업적을 확인할 수 있습니다. [맞춤 체험단](http://127.0.0.1:8080/STAMPY/experiences?view=recommended)에는 추천 이유가 표시됩니다.
+
+- [리뷰어 서비스](docs/REVIEWER_PLATFORM.md) · [활동 정책](docs/REVIEWER_ACTIVITY_POLICY.md) · [추천 규칙](docs/RECOMMENDATION_RULES.md)
+- [등급](docs/REVIEWER_LEVEL_SYSTEM.md) · [업적](docs/ACHIEVEMENT_SYSTEM.md) · [화면 안내](docs/REVIEWER_UI_GUIDE.md) · [Phase 04 구현 보고](docs/PHASE_04_REPORT.md)
+- `npm run test:phase04`는 로컬 HTTP·DB와 Phase 03 마이그레이션을 확인합니다. `npm run build:phase02` 후 `npm run test:reviewer-browser`로 Chrome 검증을 실행합니다.
+
 ## Phase 03 사업자 센터
 
 Phase 02와 같은 개발 서버에서 [개발 계정 선택](http://127.0.0.1:8080/STAMPY/campaign-ops)으로 들어가 사업자 계정을 선택하세요. [사업자 센터](http://127.0.0.1:8080/STAMPY/business)에서 브랜드·매장 등록, 캠페인 검토 요청, 선정 후보 제출, 체험 진행, 콘텐츠·보고서 확인을 할 수 있습니다. [제휴 페이지](http://127.0.0.1:8080/STAMPY/brands)의 상품·예상 비용·상담은 개발 DB와 연결됩니다.
