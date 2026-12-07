@@ -61,10 +61,13 @@ export async function report(tx,actor,id) {
     WHERE a.campaign_id=$1 AND r.status='approved' ORDER BY s.submitted_at,a.id`,[id])).rows;
   const content=approved.flatMap(r=>[r.content.url,...r.content.additional].map(url=>({channel:r.channel,url})));
   const stamp=await one(tx,'SELECT COALESCE(sum(amount),0)::int AS stamps FROM stamp_ledger WHERE campaign_id=$1 AND review_id IS NOT NULL',[id]);
+  const closed=await one(tx,`SELECT max(created_at) AS at FROM audit_events
+    WHERE campaign_id=$1 AND action='campaign.state' AND changes->>'to'='completed'`,[id]);
   return {title:campaign.title,state:campaign.state,quota:campaign.quota,...counts,...stamp,
     completionRate:counts.selected?counts.approved/counts.selected:null, content,
     byChannel:Object.fromEntries([...new Set(content.map(item=>item.channel))].map(channel=>[channel,content.filter(item=>item.channel===channel).length])),
-    period:{start:campaign.recruit_start,end:campaign.review_due}};
+    period:{start:campaign.recruit_start,end:campaign.review_due},
+    publishedAt:campaign.published_at, completedAt:closed.at};
 }
 export async function overview(tx,actor,now) {
   admin(actor);

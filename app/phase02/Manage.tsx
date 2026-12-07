@@ -122,7 +122,8 @@ export function ManagerDetail({data,actor,meta,report,change,query}:{data:Manage
   {applicants.map(a=><Applicant key={a.id} a={a} c={c} actor={actor} change={change}/>)}
   {!applicants.length&&<p>표시할 신청자가 없어요.</p>}
   {report&&<details className="card p2-panel"><summary>캠페인 결과 보고서</summary>
-    <p>{displayTime(report.period.start)} ~ {displayTime(report.period.end)}</p>
+    <p>계획 기간 {displayTime(report.period.start)} ~ {displayTime(report.period.end)}</p>
+    {report.publishedAt&&<p>공개 {displayTime(report.publishedAt)}{report.completedAt?' · 완료 '+displayTime(report.completedAt):''}</p>}
     <p>모집 {report.quota} · 신청 {report.total}(취소 {report.cancelled}) · 선정 {report.selected} · 체험 완료 {report.experienced}</p>
     <p>제출 {report.submitted} · 승인 {report.approved} · 완료율 {report.completionRate===null?'집계 전':Math.round(report.completionRate*100)+'%'} · 지급 스탬프 {report.stamps}</p>
     <ul>{Object.entries(report.byChannel).map(([ch,n])=><li key={ch}>{channels[ch as keyof typeof channels]} {n}건</li>)}</ul>

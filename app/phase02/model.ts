@@ -43,7 +43,8 @@ export interface Activity {applications:Application[];ledger:Ledger[];stickers:E
 export interface Management {campaign:Campaign;applicants:Application[];audit:Audit[]}
 export interface Overview {totals:Record<string,number>;ledger:Ledger[];stickers:Earned[];audit:Audit[]}
 export interface Report {title:string;state:string;quota:number;total:number;cancelled:number;selected:number;experienced:number;submitted:number;
- approved:number;stamps:number;completionRate:number|null;content:{channel:ChannelKey;url:string}[];byChannel:Record<string,number>;period:{start:string;end:string}}
+ approved:number;stamps:number;completionRate:number|null;content:{channel:ChannelKey;url:string}[];byChannel:Record<string,number>;
+ period:{start:string;end:string};publishedAt:string|null;completedAt:string|null}
 
 export function displayTime(value:string) {
   return new Intl.DateTimeFormat('ko-KR',{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Seoul'}).format(new Date(value));
