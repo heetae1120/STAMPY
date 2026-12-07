@@ -3,3 +3,5 @@ node_modules/
 .originkit
 .env
 .env.*
+!.env.phase02.example
+.stampy-local/

@@ -8,9 +8,13 @@
     "build:classic": "node scripts/build-hero.mjs",
     "serve": "node scripts/serve.mjs",
     "typecheck": "tsc --noEmit",
-    "test": "node --test tests/demo-rules.test.mjs"
+    "test": "node --test tests/demo-rules.test.mjs",
+    "build:phase02": "node scripts/build-app.mjs --phase02",
+    "dev:phase02": "npm run build:phase02 && node --env-file-if-exists=.env server/start.mjs",
+    "test:phase02": "node --test tests/phase02.test.mjs"
   },
   "dependencies": {
+    "@electric-sql/pglite": "0.6.1",
     "gsap": "3.15.1",
     "react": "19.3.1",
     "react-dom": "19.3.1",
