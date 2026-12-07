@@ -1,80 +1,9 @@
-
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
-import { existsSync } from 'node:fs';
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { once } from 'node:events';
 import { test } from 'node:test';
-import { setTimeout as delay } from 'node:timers/promises';
-import { openDatabase, seed } from '../server/db.mjs';
-import { createAppServer } from '../server/http.mjs';
+import { chromium, until } from './helpers/chromium.mjs';
 
-async function until(check,label){
- for(let i=0;i<120;i++){
-   const value=await check();
-   if(value)return value;
-   await delay(75);
- }
- assert.fail(label);
-}
 test('desktop and mobile business portal in Chromium',async t=>{
- const chrome=process.env.STAMPY_CHROME??'C:/Program Files/Google/Chrome/Application/chrome.exe';
- assert(existsSync(chrome),'set STAMPY_CHROME to the Chromium executable');
- const profile=await mkdtemp(join(tmpdir(),'stampy-business-browser-'));
- const db=await openDatabase('memory://');
- const errors=[];
- const server=createAppServer(db,{mode:'test',reportError:e=>errors.push(e.message)});
- let browser, socket;
- t.after(async()=>{
-   socket?.close();
-   if(browser?.exitCode===null){
-     const stopped=once(browser,'exit');browser.kill();await stopped;
-   }
-   if(server.listening)await new Promise(resolve=>server.close(resolve));
-   await db.close();
-   await rm(profile,{recursive:true,force:true,maxRetries:10,retryDelay:200});
- });
- await seed(db);
- await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
- const origin='http://127.0.0.1:'+server.address().port;
- browser=spawn(chrome,['--headless=new','--disable-gpu','--no-first-run','--remote-debugging-port=0','--user-data-dir='+profile,'about:blank'],{stdio:'ignore',windowsHide:true});
- const port=await until(async()=>(await readFile(join(profile,'DevToolsActivePort'),'utf8').catch(()=>'' )).split('\n')[0],'Chromium connection');
- const target=(await (await fetch('http://127.0.0.1:'+port+'/json/list')).json()).find(tab=>tab.type==='page');
- socket=new WebSocket(target.webSocketDebuggerUrl);
- await once(socket,'open');
- const pending=new Map();
- const exceptions=[];
- let seq=0;
- socket.addEventListener('message',e=>{
-   const message=JSON.parse(e.data);
-   if(message.method==='Runtime.exceptionThrown')exceptions.push(message.params.exceptionDetails.text);
-   const callback=pending.get(message.id);
-   if(callback){pending.delete(message.id);callback(message);}
- });
- const cdp=(method,params={})=>new Promise((resolve,reject)=>{
-   const id=++seq;
-   pending.set(id,message=>message.error?reject(Error(message.error.message)):resolve(message.result));
-   socket.send(JSON.stringify({id,method,params}));
- });
- async function evaluate(expression){
-   const result=await cdp('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true});
-   if(result.exceptionDetails)throw Error(result.exceptionDetails.exception?.description??result.exceptionDetails.text);
-   return result.result.value;
- }
- const has=selector=>evaluate('Boolean(document.querySelector('+JSON.stringify(selector)+'))');
- const waitFor=selector=>until(()=>has(selector),selector);
- const click=selector=>evaluate('document.querySelector('+JSON.stringify(selector)+').click()');
- const widthFits=()=>evaluate('document.documentElement.scrollWidth <= innerWidth + 1');
- const fill=(selector,value)=>evaluate('document.querySelector('+JSON.stringify(selector)+').value='+JSON.stringify(value));
- const open=async path=>{
-   await cdp('Page.navigate',{url:origin+'/STAMPY'+path});
-   await until(()=>evaluate('location.pathname === '+JSON.stringify('/STAMPY'+path.split('?')[0])+' && document.readyState === "complete"'),path);
- };
- const api=(path,body)=>evaluate('fetch('+JSON.stringify('/api/v1'+path)+',{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify('+JSON.stringify(body)+')}).then(async r=>{if(!r.ok)throw Error(await r.text());return (await r.json()).data})');
- await cdp('Runtime.enable');
- await cdp('Page.enable');
+ const {api,cdp,click,evaluate,fill,has,open,waitFor,widthFits,errors,exceptions}=await chromium(t);
  await cdp('Emulation.setDeviceMetricsOverride',{width:1440,height:960,deviceScaleFactor:1,mobile:false});
  await open('/business');
  await waitFor('.biz-signin');
