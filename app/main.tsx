@@ -30,6 +30,8 @@ export const ROUTES: [string, Page][] = [
   ['/styleguide', page(() => import('./pages/Styleguide'))],
 ];
 const NotFound = page(() => import('./pages/NotFound'));
+declare const __STAMPY_PHASE02__: boolean;
+const LocalOperations = __STAMPY_PHASE02__ ? page(() => import('./phase02/Operations')) : null;
 
 function App() {
   const { path } = useLocation();
@@ -39,6 +41,11 @@ function App() {
   for (const [pattern, C] of ROUTES) {
     const m = match(pattern, path);
     if (m) { Comp = C; params = m; break; }
+  }
+  if (LocalOperations && document.querySelector('meta[name="stampy-phase02"]')
+    && /^\/(campaign-ops|admin|experiences|login|my)(\/|$)/.test(path)
+    && !['/my/profile','/my/redemptions'].includes(path)) {
+    Comp = LocalOperations;
   }
   useEffect(() => {
     // Move focus to the new page for keyboard and screen-reader users.

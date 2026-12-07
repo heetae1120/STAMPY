@@ -6,6 +6,7 @@ import { Mascot } from '../art/Mascot';
 import { ArtDefs } from '../art/Defs';
 import { C, ink } from '../art/palette';
 import { StampIcon } from './ui';
+import { localCampaignMode } from '../phase02/model';
 
 // "내 주변 지도" is the real NAVER map of visit campaigns; "보물지도" is the illustrated brand map.
 const NAV = [
@@ -87,7 +88,7 @@ export function Layout({ children }: { children: ReactNode }) {
             {NAV.map(n => <Link key={n.to} to={n.to} aria-current={current(path, search, n.to) ? 'page' : undefined}>{n.label}</Link>)}
           </nav>
           <div className="header-right">
-            {user ? (
+            {localCampaignMode ? <Link to="/campaign-ops" className="btn btn-sm">개발 계정</Link> : user ? (
               <>
                 <Link to="/my/stamps" className="stamp-pill" aria-label={`보유 스탬프 ${balance}개`}><StampIcon /> <span className="num">{balance}</span></Link>
                 <Link to={user.role === 'admin' ? '/admin' : '/my'} className="btn btn-sm hide-sm">{user.role === 'admin' ? '운영' : '마이'}</Link>
@@ -112,8 +113,8 @@ export function Layout({ children }: { children: ReactNode }) {
               <Link to="/my">마이페이지</Link>
               <span className="menu-sep" aria-hidden="true" />
               {MORE.map(n => <Link key={n.to} to={n.to} aria-current={isActive(path, n.to) ? 'page' : undefined}>{n.label}</Link>)}
-              {user?.role === 'admin' && <Link to="/admin">운영 대시보드</Link>}
-              {!user && <Link to="/login">로그인 · 탐험 시작</Link>}
+              {localCampaignMode ? <Link to="/campaign-ops">개발 계정</Link> : <>{user?.role === 'admin' && <Link to="/admin">운영 대시보드</Link>}
+              {!user && <Link to="/login">로그인 · 탐험 시작</Link>}</>}
             </nav>
           </div>
         </div>

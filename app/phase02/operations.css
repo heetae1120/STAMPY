@@ -1,0 +1,32 @@
+
+.p2 { padding-block: 24px 80px; }
+.p2 section,.p2 article { margin-block: 16px; }
+.p2 h2 { margin-block: 10px; font-size: 20px; }
+.p2 p,.p2-log { overflow-wrap: anywhere; }
+.p2-nav,.p2-row,.p2-checks { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.p2-nav { margin-block: 16px 24px; }
+.p2-nav a { padding: 8px 0; min-height: 44px; }
+.p2-grid,.p2-filters,.p2-metrics { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,260px),1fr)); gap: 16px; }
+.p2-filters { grid-template-columns: repeat(auto-fit,minmax(min(100%,168px),1fr)); align-items: end; margin-block: 16px; }
+.p2-metrics { grid-template-columns: repeat(auto-fit,minmax(min(100%,150px),1fr)); }
+.p2-metrics dd { margin: 0; font-size: 28px; }
+.p2-panel { padding: 16px; margin-block: 12px; min-width: 0; }
+.p2-panel summary { cursor: pointer; font-weight: 750; padding-block: 8px; }
+.p2-form { display: grid; gap: 12px; justify-items: start; margin-block: 12px; }
+.p2-form > .p2-grid { width: 100%; }
+.p2-form fieldset { width: 100%; min-width: 0; border: 1px solid var(--line); padding: 12px; }
+.p2-form label,.p2-filters label { min-width: 0; }
+.p2-form input:not([type=checkbox]),.p2-form select,.p2-form textarea,.p2-filters input,.p2-filters select {
+ display: block; width: 100%; min-height: 44px; box-sizing: border-box;
+}
+.p2-form input[type=checkbox] { display: inline; width: auto; }
+.p2-image { display: block; max-width: 100%; height: auto; max-height: 420px; object-fit: cover; border-radius: 12px; }
+.p2-log { padding-inline-start: 20px; }
+.p2-log li { margin-block: 8px; }
+.p2-map .xmap { position: relative; min-height: min(60vh,460px); }
+.p2-facts dd { margin: 0; }
+.p2-facts > div { display: flex; flex-wrap: wrap; gap: 8px; }
+.p2-apply { display: none; }
+@media(max-width: 700px) {
+ .p2-apply { display: block; position: sticky; bottom: 68px; z-index: 2; padding-block: 8px; }
+}

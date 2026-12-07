@@ -7,18 +7,21 @@ import { dirname, join } from 'node:path';
 
 const BASE = process.env.BASE ?? '/STAMPY/';
 const OUT = 'assets/app';
-rmSync(OUT, { recursive: true, force: true });
+const local = process.argv.includes('--phase02');
+const target = local ? '.stampy-local/web' : '.';
+const outputDir = join(target, OUT);
+rmSync(outputDir, { recursive: true, force: true });
 
 const result = await build({
   entryPoints: { main: 'app/main.tsx', app: 'app/styles/app.css' },
-  outdir: OUT,
+  outdir: outputDir,
   bundle: true,
   splitting: true,
   format: 'esm',
   minify: true,
   target: ['es2020'],
   jsx: 'automatic',
-  define: { 'process.env.NODE_ENV': '"production"' },
+  define: { 'process.env.NODE_ENV': '"production"', __STAMPY_PHASE02__: String(local) },
   legalComments: 'linked',
   chunkNames: 'chunks/[name]-[hash]',
   loader: { '.woff2': 'file' },
@@ -65,12 +68,12 @@ const shell = (title, description) => `<!doctype html>
 `;
 const description = '새로운 브랜드를 발견하고, 직접 경험한 이야기를 남겨보세요. 차곡차곡 모은 스탬프가 진짜 선물이 됩니다.';
 for (const [path, title] of pages) {
-  const file = path ? join(path, 'index.html') : 'index.html';
+  const file = join(target, path, 'index.html');
   mkdirSync(dirname(file) || '.', { recursive: true });
   writeFileSync(file, shell(title, description));
 }
-writeFileSync('404.html', shell('페이지를 찾을 수 없어요', description));
-writeFileSync(join(OUT, 'favicon.svg'), readFileSync('app/art/favicon.svg'));
+writeFileSync(join(target, '404.html'), shell('페이지를 찾을 수 없어요', description));
+writeFileSync(join(outputDir, 'favicon.svg'), readFileSync('app/art/favicon.svg'));
 
 const bytes = Object.entries(result.metafile.outputs).filter(([f]) => f.endsWith('.js')).map(([f, o]) => [f, o.bytes]);
 const main = bytes.find(([f]) => f.endsWith('main.js'));
