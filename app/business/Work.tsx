@@ -1,4 +1,5 @@
 
+import { PublicReviewer } from '../reviewer/AdminReviewer';
 import {useState} from 'react';
 import { Link, navigate } from '../router';
 import { ActionForm, Area, Field, Select } from '../phase02/forms';
@@ -19,7 +20,7 @@ function Experience({application:a,c,change}:{application:WorkApplication;c:Busi
  const [action,setAction]=useState(states[0]??'');
  return <article className="biz-item">
    <h3>{a.nickname} · {label(a.experience_state??'pending')}</h3>
-   {a.scheduled_at&&<p>예정 {displayTime(a.scheduled_at)}</p>}{a.schedule_request&&<p>일정 변경 요청 · {a.schedule_request}</p>}
+   {a.preferred_at&&<p>희망 일정 {displayTime(a.preferred_at)}</p>}{a.scheduled_at&&<p>예정 {displayTime(a.scheduled_at)}</p>}{a.schedule_request&&<p>일정 변경 요청 · {a.schedule_request}</p>}
    {a.tracking&&<p>송장번호 {a.tracking}</p>}
    {c.state==='experiencing'&&states.length>0&&<ActionForm button="진행 상태 저장" run={f=>change('/manage/applications/'+a.id+'/experience',
      {action:f.get('action'),reason:f.get('reason'),scheduledAt:asKst(String(f.get('scheduledAt')??'')),tracking:f.get('tracking')})}>
@@ -34,6 +35,7 @@ function Experience({application:a,c,change}:{application:WorkApplication;c:Busi
 function Applicant({a,change,selection}:{a:WorkApplication;change:Change;selection:boolean}){
  return <details className="biz-item">
    <summary><strong>{a.nickname}</strong> · {channels[a.channel]} · {label(a.status)} {a.candidate?.submitted_at?'· 후보 제출됨':''}</summary>
+   <PublicReviewer application={a}/>
    <p><a href={a.channel_url} target="_blank" rel="noopener noreferrer">콘텐츠 채널 방문</a></p>
    <p>이전 체험 완료 {a.completed}회 · 승인 이력 {a.approved??0}회 · 이전 승인 리뷰 미션 이행률 {percent(a.mission_rate)}</p>
    <p>신청 메시지 · {a.message}</p><p>콘텐츠 계획 · {a.plan}</p>{a.availability&&<p>가능 일정 · {a.availability}</p>}

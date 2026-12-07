@@ -28,8 +28,9 @@ export interface Campaign extends Record<keyof typeof timing,string> {
 }
 export interface Application {
  id:string; campaign_id:string; reviewer_id:string; nickname:string; status:string; channel:ChannelKey; channel_url:string;
- message:string; plan:string; availability:string; created_at:string; title:string; kind:Kind; campaign_state?:string;
- mission:string[]; experience_state?:string; scheduled_at?:string; tracking?:string; schedule_request?:string; shipping_registered?:boolean;
+ message:string; plan:string; availability:string; created_at:string; title:string; kind:Kind;
+ mission:string[]; benefit?:string; campaign_state?:string; experience_state?:string; scheduled_at?:string; tracking?:string; schedule_request?:string; shipping_registered?:boolean;
+ preferred_at?:string; public_profile?:{avatar:string;bio:string;region:string;categories:string[];links:{name:string;url:string;type:string}[];rank:string};
  review_id?:string; review_status?:string; revision?:number; review_reason?:string; review_due?:string;
  content?:{url:string; additional:string[]; message:string; experienced:boolean;disclosed:boolean;missions:number[]};
  candidate?:{bookmarked:boolean;submitted_at:string|null};
@@ -39,7 +40,7 @@ export interface Application {
 export interface Audit {action:string;target:string;reason:string;actor_id:string;created_at:string}
 export interface Ledger { id:string; account_id:string; amount:number; reason:string; created_at:string }
 export interface Earned {account_id?:string;sticker_id:string;campaign_id:string;awarded_at:string}
-export interface Notice {id:string;kind:string;message:string;subject:string;read_at:string|null;created_at:string}
+export interface Notice {id:string;application_id?:string;kind:string;message:string;subject:string;read_at:string|null;created_at:string}
 export interface Activity {applications:Application[];ledger:Ledger[];stickers:Earned[];balance:number}
 export interface Management {campaign:Campaign;applicants:Application[];audit:Audit[]}
 export interface Overview {totals:Record<string,number>;ledger:Ledger[];stickers:Earned[];audit:Audit[]}

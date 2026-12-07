@@ -46,7 +46,7 @@ function App() {
   }
   if (__STAMPY_PHASE02__ && LocalOperations && document.querySelector('meta[name="stampy-phase02"]')
     && /^\/(campaign-ops|admin|experiences|login|my)(\/|$)/.test(path)
-    && !['/my/profile','/my/redemptions'].includes(path)) {
+    && path!=='/my/redemptions') {
     Comp = LocalOperations;
   }
   useEffect(() => {

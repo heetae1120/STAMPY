@@ -74,7 +74,8 @@ export function Layout({ children }: { children: ReactNode }) {
       <a className="sr-only" href="#main" onClick={e => { e.preventDefault(); document.getElementById('main')?.focus(); }}>본문으로 건너뛰기</a>
       <div className="demo-ribbon" role="note">
         <div className="wrap">
-          <span><b>데모 버전</b> · <span className="hide-sm">브랜드·체험단·상품은 예시이고, 신청·스탬프·교환은 이 브라우저에만 저장돼요. 실제로 처리되거나 발송되지 않아요.</span><span className="show-sm">모든 데이터는 예시이며 실제로 처리되지 않아요.</span></span>
+          {localCampaignMode?<span><b>개발 환경</b> · 로컬 활동 데이터는 개발 DB에 저장돼요. 가상 정보를 사용해 주세요.</span>:
+            <span><b>데모 버전</b> · <span className="hide-sm">브랜드·체험단·상품은 예시이고, 신청·스탬프·교환은 이 브라우저에만 저장돼요. 실제로 처리되거나 발송되지 않아요.</span><span className="show-sm">모든 데이터는 예시이며 실제로 처리되지 않아요.</span></span>}
           <Link to="/faq">자세히</Link>
         </div>
       </div>
@@ -88,7 +89,7 @@ export function Layout({ children }: { children: ReactNode }) {
             {NAV.map(n => <Link key={n.to} to={n.to} aria-current={current(path, search, n.to) ? 'page' : undefined}>{n.label}</Link>)}
           </nav>
           <div className="header-right">
-            {localCampaignMode ? <Link to="/campaign-ops" className="btn btn-sm">개발 계정</Link> : user ? (
+            {localCampaignMode ? <><Link to="/my" className="btn btn-sm hide-sm">마이페이지</Link><Link to="/campaign-ops" className="btn btn-sm">개발 계정</Link></> : user ? (
               <>
                 <Link to="/my/stamps" className="stamp-pill" aria-label={`보유 스탬프 ${balance}개`}><StampIcon /> <span className="num">{balance}</span></Link>
                 <Link to={user.role === 'admin' ? '/admin' : '/my'} className="btn btn-sm hide-sm">{user.role === 'admin' ? '운영' : '마이'}</Link>

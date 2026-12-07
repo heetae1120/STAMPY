@@ -1,4 +1,5 @@
 
+import { PublicReviewer } from '../reviewer/AdminReviewer';
 import {useState} from 'react';
 import {Link,navigate} from '../router';
 import {ActionForm,Area,CampaignForm,Field,Select} from './forms';
@@ -54,6 +55,7 @@ function ExperienceForm({a,c,change}:{a:Application;c:Campaign;change:Change}){
  const [action,setAction]=useState(moves[0]??'');
  return <>
   <p>체험 상태: {label(a.experience_state??'pending')}{a.scheduled_at?' · '+displayTime(a.scheduled_at):''}{a.tracking?' · 송장 '+a.tracking:''}</p>
+  {a.preferred_at&&<p>희망 일정 {displayTime(a.preferred_at)}</p>}
   {a.schedule_request&&<p>일정 요청: {a.schedule_request}</p>}{a.shipping_registered&&<p>배송 정보 등록 완료</p>}
   {c.state==='experiencing'&&moves.length>0&&<ActionForm button="체험 변경 저장" run={f=>change('/manage/applications/'+a.id+'/experience',{
    action,reason:f.get('reason'),scheduledAt:asKst(String(f.get('scheduledAt')??'')),tracking:f.get('tracking'),
@@ -71,6 +73,7 @@ function ExperienceForm({a,c,change}:{a:Application;c:Campaign;change:Change}){
 function Applicant({c,a,actor,change}:{c:Campaign;a:Application;actor:Actor;change:Change}){
  return <details className="card p2-panel">
   <summary>{a.nickname} · {label(a.status)} · {channels[a.channel]}</summary>
+  <PublicReviewer application={a}/>
   <p>신청 {displayTime(a.created_at)} · <a href={a.channel_url} target="_blank" rel="noreferrer">채널 열기</a></p>
   <p>{a.message}</p><p>{a.plan}</p>{a.availability&&<p>방문 가능 일정: {a.availability}</p>}
   <p>참여 {a.participated??0}회 · 승인 {a.approved??0}회 · 미션 이행률 {a.participated?Math.round(100*(a.approved??0)/a.participated)+'%':'기록 없음'}</p>
