@@ -29,11 +29,14 @@ export async function manageDetail(tx,actor,id,query) {
   const applicants=(await tx.query(`SELECT a.*, u.nickname,o.state AS experience_state,o.scheduled_at,o.schedule_request,o.tracking,
     o.shipping IS NOT NULL AS shipping_registered,
     r.id AS review_id,r.status AS review_status,r.revision,s.content,s.submitted_at,d.reason AS review_reason,
-    (SELECT count(*)::int FROM applications aa JOIN operations oo ON oo.application_id=aa.id WHERE aa.reviewer_id=a.reviewer_id AND oo.state='completed') AS completed,
+    (SELECT count(*)::int FROM applications aa JOIN operations oo ON oo.application_id=aa.id WHERE aa.reviewer_id=a.reviewer_id AND oo.state='completed' AND aa.id<>a.id) AS completed,
+    (SELECT avg(jsonb_array_length(ss.content->'missions')::float / NULLIF(jsonb_array_length(cc.details->'mission'),0))
+     FROM applications aa JOIN campaigns cc ON cc.id=aa.campaign_id JOIN reviews rr ON rr.application_id=aa.id AND rr.status='approved'
+     JOIN review_submissions ss ON ss.review_id=rr.id AND ss.revision=rr.revision WHERE aa.reviewer_id=a.reviewer_id AND aa.id<>a.id) AS mission_rate,
     (SELECT count(*)::int FROM applications aa WHERE aa.reviewer_id=a.reviewer_id AND aa.selected_at IS NOT NULL) AS participated,
     (SELECT count(*)::int FROM applications aa JOIN reviews rr ON rr.application_id=aa.id WHERE aa.reviewer_id=a.reviewer_id AND rr.status='approved') AS approved,
     (SELECT COALESCE(jsonb_agg(h.item ORDER BY h.created_at DESC),'[]'::jsonb) FROM (
-      SELECT jsonb_build_object('title',h_c.title,'category',h_c.category,'status',h_a.status,'review',h_r.status) AS item,h_a.created_at
+      SELECT jsonb_build_object('title',h_c.title,'category',h_c.category,'region',h_c.details->>'region','status',h_a.status,'review',h_r.status) AS item,h_a.created_at
       FROM applications h_a JOIN campaigns h_c ON h_c.id=h_a.campaign_id LEFT JOIN reviews h_r ON h_r.application_id=h_a.id
       WHERE h_a.reviewer_id=a.reviewer_id AND h_a.selected_at IS NOT NULL AND h_c.published_at IS NOT NULL
       ORDER BY h_a.created_at DESC LIMIT 10) h

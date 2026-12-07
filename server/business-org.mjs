@@ -8,8 +8,8 @@ export function business(actor) {
   return actor.organization_id;
 }
 const table = kind => kind === 'brands' ? 'brands' : 'venues';
-export function orgRecord(tx, kind, org, id) {
-  return one(tx,'SELECT * FROM '+table(kind)+' WHERE id=$1 AND organization_id=$2',[uuid(id),org]);
+export function orgRecord(tx, kind, org, id, lock=false) {
+  return one(tx,'SELECT * FROM '+table(kind)+' WHERE id=$1 AND organization_id=$2'+(lock?' FOR UPDATE':''),[uuid(id),org]);
 }
 export async function getDirectory(tx,actor,kind) {
   const org=business(actor);
@@ -17,9 +17,9 @@ export async function getDirectory(tx,actor,kind) {
 }
 export async function saveDirectory(tx,actor,kind,b,id) {
   const org=business(actor);
-  const common={name:text(b.name,'name',100),category:text(b.category,'category',80),image:https(b.image,'image',true)};
-  const old=id?await orgRecord(tx,kind,org,id):null;
+  const old=id?await orgRecord(tx,kind,org,id,true):null;
   if(old)requireThat(b.version===old.version,'최신 정보를 불러와 주세요.',409,'VERSION_CONFLICT');
+  const common={name:text(b.name,'name',100),category:text(b.category,'category',80),image:https(b.image,'image',true)};
   if(kind==='brands'){
     const profile={...common,description:text(b.description,'description',1500,false),website:https(b.website,'website',true),
       sns:https(b.sns,'sns',true),offering:text(b.offering,'offering',500,false)};

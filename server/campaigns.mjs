@@ -20,7 +20,7 @@ export function reviewer(actor) {
   requireThat(actor?.role === 'reviewer','리뷰어 계정이 필요해요.',403,'FORBIDDEN');
 }
 export function manageable(actor, campaign) {
-  requireThat(actor?.role === 'admin' || actor?.organization_id === campaign.organization_id,
+  requireThat(actor?.role === 'admin' || actor?.role === 'business' && actor.organization_id === campaign.organization_id,
     '체험단을 찾을 수 없어요.',404,'NOT_FOUND');
 }
 

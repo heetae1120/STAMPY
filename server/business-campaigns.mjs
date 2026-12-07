@@ -3,7 +3,7 @@ import { admin, getCampaign, manageable, writeCampaign, moveCampaign } from './c
 import { business, orgRecord } from './business-org.mjs';
 import { one, audit } from './records.mjs';
 import { manageDetail, report } from './queries.mjs';
-import { invalid, requireThat, text, uuid, list, yes, dates, date } from './validation.mjs';
+import { requireThat, text, uuid, list, yes, dates, date } from './validation.mjs';
 
 export async function campaignList(tx,actor,query,now) {
   const org=business(actor);
@@ -39,17 +39,11 @@ export async function saveBusinessCampaign(tx,actor,b,id) {
   const brand=await orgRecord(tx,'brands',org,b.brand_id);
   const venue=b.kind==='visit'?await orgRecord(tx,'venues',org,b.venue_id):null;
   if(venue)requireThat(venue.brand_id===brand.id,'브랜드에 등록된 매장을 선택해 주세요.',422,'VALIDATION');
-  ensureFairCampaign(b);
   const row=await writeCampaign(tx,actor,{...b,brand:brand.profile.name,venue:venue?.profile.name,region:venue?.profile.region??b.region,
     visit:venue?{...b.visit,address:venue.profile.address,latitude:venue.profile.latitude,longitude:venue.profile.longitude,
       naverUrl:venue.profile.naverUrl,hours:b.visit?.hours||venue.profile.hours}:undefined},id,
     {brandId:brand.id,venueId:venue?.id??null});
   return row;
-}
-export function ensureFairCampaign(body) {
-  const prohibited=/(긍정적(?:인)?\s*(?:리뷰|후기)|높은\s*(?:평점|별점)|(?:별점\s*)?5\s*점\s*(?:필수|작성|부여)|추천\s*표현\s*(?:필수|강제)|좋은\s*(?:리뷰|후기)\s*(?:필수|작성)|무조건\s*추천)/i;
-  if(['mission','keywords','conditions','notices'].some(key=>Array.isArray(body[key])&&body[key].some(v=>prohibited.test(v))))
-    invalid('mission','긍정적인 리뷰, 높은 평점 또는 추천 표현을 요구할 수 없어요.');
 }
 export async function submitForReview(tx,actor,id,b,now) {
   business(actor);
@@ -98,13 +92,21 @@ export async function candidates(tx,actor,id,b) {
   requireThat(ids.length,'신청자를 선택해 주세요.',422,'VALIDATION');
   const matches=await tx.query("SELECT id FROM applications WHERE campaign_id=$1 AND status IN ('applied','reserve') AND id=ANY($2::uuid[]) FOR UPDATE",[id,ids]);
   requireThat(matches.rows.length===ids.length,'선정 가능한 신청자를 찾을 수 없어요.',404,'NOT_FOUND');
-  await tx.query(`INSERT INTO business_candidates(application_id,submitted_at,submitted_by)
+  const changed=await tx.query(`INSERT INTO business_candidates(application_id,submitted_at,submitted_by)
     SELECT id,now(),$2 FROM unnest($1::uuid[]) AS ids(id)
-    ON CONFLICT(application_id) DO UPDATE SET submitted_at=excluded.submitted_at,submitted_by=excluded.submitted_by`,[ids,actor.id]);
-  await audit(tx,actor.id,id,'application.candidates',id,'선정 후보 제출',{ids});
+    ON CONFLICT(application_id) DO UPDATE SET submitted_at=excluded.submitted_at,submitted_by=excluded.submitted_by
+    WHERE business_candidates.submitted_at IS NULL RETURNING application_id`,[ids,actor.id]);
+  if(changed.rows.length)await audit(tx,actor.id,id,'application.candidates',id,'선정 후보 제출',{ids:changed.rows.map(a=>a.application_id)});
   return {count:ids.length};
 }
 const csvRow=(values)=>values.map(value=>'"'+String(value??'').replace(/^[\s\uFEFF]*[=+\-@\u0009\u000D\u000A]/u,match=>"'"+match).replaceAll('"','""')+'"').join(',');
+export async function contentCsv(tx,actor,id,query) {
+  const {campaign,applicants}=await campaignDetail(tx,actor,id,query);
+  const rows=applicants.filter(a=>a.content).flatMap(a=>[a.content.url,...a.content.additional].map(url=>
+    [campaign.title,a.nickname,a.channel,a.review_status,a.submitted_at,a.content.missions.length,campaign.details.mission.length,url]));
+  const header=['캠페인','리뷰어','채널','검수 상태','제출일','수행 미션','필수 미션','콘텐츠 URL'];
+  return {filename:'stampy-content-'+id+'.csv',csv:'\uFEFF'+[header,...rows].map(csvRow).join('\r\n')};
+}
 export async function businessReport(tx,actor,id,format) {
   if(actor.role!=='admin')business(actor);
   const summary=await report(tx,actor,id);

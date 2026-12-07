@@ -1,13 +1,24 @@
 
+import { one } from './records.mjs';
 import { writeCampaign, moveCampaign } from './campaigns.mjs';
 import { apply, decideApplications, updateExperience, submitReview, moderate } from './workflow.mjs';
 
 const operator={id:'operator',role:'admin'};
 const reviewer=id=>({id,role:'reviewer'});
 
+async function registerExampleVenue(tx,campaign){
+  const {brand,venue,region,visit}=campaign.details;
+  const org=campaign.organization_id;
+  const created=await one(tx,'INSERT INTO brands(organization_id,profile) VALUES($1,$2) RETURNING id',
+    [org,{name:brand,category:'cafe',description:'지도 작동 확인을 위한 개발용 가상 브랜드'}]);
+  const place=await one(tx,`INSERT INTO venues(organization_id,brand_id,profile,verified,map_approved)
+    VALUES($1,$2,$3,true,true) RETURNING id`,[org,created.id,{...visit,name:venue,region,category:'cafe'}]);
+  await tx.query('UPDATE campaigns SET brand_id=$2,venue_id=$3 WHERE id=$1',[campaign.id,created.id,place.id]);
+}
 export async function seedDevelopmentCampaigns(db) {
   await db.transaction(async tx=>{
-    if((await tx.query("SELECT id FROM campaigns WHERE details->>'brand'='Phase 02 시드' LIMIT 1")).rows.length)return;
+    const old=(await tx.query("SELECT * FROM campaigns WHERE details->>'brand'='Phase 02 시드' AND kind='visit' AND title='가상 매장 방문 체험' LIMIT 1")).rows[0];
+    if(old){if(!old.venue_id)await registerExampleVenue(tx,old);return;}
     const current=Date.now();
     const at=days=>new Date(current+days*86400000).toISOString();
     const sticker=(await tx.query('SELECT id FROM sticker_defs ORDER BY id LIMIT 1')).rows[0];
@@ -32,6 +43,7 @@ export async function seedDevelopmentCampaigns(db) {
     const insert=(c,id,now=at(0))=>apply(tx,reviewer(id),c.id,{channel:'blog',channelUrl:'https://blog.example.com/'+id,
       message:'개발 시드 신청',plan:'제공 사실이 명시된 테스트 후기',availability:'평일 오전',agree:true},now);
     const ongoing=await open(draft);
+    await registerExampleVenue(tx,ongoing);
     await insert(ongoing,'active');
     let historical=await open({...draft,title:'승인된 가상 콘텐츠 미션',kind:'editorial',category:'other',
       recruit_start:at(-11),recruit_end:at(-9),announce_at:at(-8),experience_start:at(-7),experience_end:at(-6),review_due:at(-4)},at(-10));

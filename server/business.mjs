@@ -3,7 +3,7 @@ import { admin } from './campaigns.mjs';
 import { one, notify } from './records.mjs';
 import { business, contacts, getDirectory, saveDirectory, verifyVenue } from './business-org.mjs';
 import { products, updateProduct, estimate } from './business-services.mjs';
-import { campaignList, saveBusinessCampaign, submitForReview, cloneCampaign, campaignDetail, bookmark, candidates, businessReport } from './business-campaigns.mjs';
+import { contentCsv, campaignList, saveBusinessCampaign, submitForReview, cloneCampaign, campaignDetail, bookmark, candidates, businessReport } from './business-campaigns.mjs';
 import { choice, requireThat, text, uuid } from './validation.mjs';
 
 const inquiryTypes=['new_campaign','service','operation','reviewer','content','venue','report','other'];
@@ -66,6 +66,7 @@ export function registerBusinessRoutes(route){
   route('POST',/^\/business\/campaigns\/([^/]+)\/clone$/,({tx,actor,m,b,now})=>cloneCampaign(tx,actor,m[1],b,now));
   route('POST',/^\/business\/campaigns\/([^/]+)\/candidates$/,({tx,actor,m,b})=>candidates(tx,actor,m[1],b));
   route('POST',/^\/business\/applicants\/([^/]+)\/bookmark$/,({tx,actor,m,b})=>bookmark(tx,actor,m[1],b));
+  route('GET',/^\/business\/campaigns\/([^/]+)\/content-export$/,({tx,actor,m,query})=>contentCsv(tx,actor,m[1],query));
   route('GET',/^\/business\/reports\/([^/]+)$/,({tx,actor,m,query})=>businessReport(tx,actor,m[1],query.get('format')));
   route('GET',/^\/business\/notifications$/,({tx,actor,now})=>notices(tx,actor,now));
   route('GET',/^\/business\/inquiries$/,({tx,actor})=>{business(actor);return listInquiries(tx,actor);});

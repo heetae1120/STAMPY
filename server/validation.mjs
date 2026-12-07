@@ -71,6 +71,7 @@ function deliveryFields(b) {
   return { options: list(b.options,'options',text), method: text(b.method,'method',120),
     expectedAt: date(b.expectedAt,'expectedAt'), feePayer: choice(b.feePayer,'feePayer',['brand','reviewer']) };
 }
+const prohibitedReviewDemand=/(긍정적(?:인)?\s*(?:리뷰|후기)|높은\s*(?:평점|별점)|별점\s*5\s*점|5\s*점\s*(?:필수|작성|부여|이상)|추천\s*표현\s*(?:필수|강제)|좋은\s*(?:리뷰|후기)\s*(?:필수|작성)|무조건\s*추천)/i;
 export function campaignInput(b) {
   const kind = choice(b.kind,'kind',['visit','delivery','editorial']);
   const timings = dates.map(key => date(b[key],key));
@@ -78,7 +79,7 @@ export function campaignInput(b) {
   const allowed = list(b.channels,'channels', (item,field)=>choice(item,field,channels),4);
   if (!allowed.length) invalid('channels');
   const details = {
-    brand: text(b.brand,'brand',100), venue: text(b.venue,'venue',100,kind === 'visit'),
+    brand: text(b.brand,'brand',100), offering:text(b.offering,'offering',500,false), venue: text(b.venue,'venue',100,kind === 'visit'),
     image: https(b.image,'image',true), gallery: list(b.gallery,'gallery',https,8),
     offer: text(b.offer,'offer',1500), benefit: text(b.benefit,'benefit',1500),
     eligibility: list(b.eligibility,'eligibility',text), conditions: list(b.conditions,'conditions',text),
@@ -87,6 +88,8 @@ export function campaignInput(b) {
     ...(kind === 'visit' ? {visit:visitFields(b.visit)} : {}),
     ...(kind === 'delivery' ? {delivery:deliveryFields(b.delivery)} : {}),
   };
+  if ([...details.mission,...details.keywords,...details.conditions,...details.notices,...details.eligibility].some(value=>prohibitedReviewDemand.test(value)))
+    invalid('mission','긍정적인 리뷰, 높은 평점 또는 추천 표현을 요구할 수 없어요.');
   if (!details.mission.length) invalid('mission','미션을 한 가지 이상 입력해 주세요.');
   return { title: text(b.title,'title',120), kind, category: choice(b.category,'category',categories),
     quota: integer(b.quota,'quota',1,500), stamps: integer(b.stamps,'stamps',0,10000),
