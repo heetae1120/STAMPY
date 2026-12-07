@@ -10,7 +10,7 @@
     "typecheck": "tsc --noEmit",
     "test": "node --test tests/demo-rules.test.mjs",
     "build:phase02": "node scripts/build-app.mjs --phase02",
-    "dev:phase02": "npm run build:phase02 && node --env-file-if-exists=.env server/start.mjs",
+    "dev:phase02": "node scripts/build-app.mjs --phase02 && node --env-file-if-exists=.env server/start.mjs",
     "test:phase02": "node --test tests/phase02.test.mjs"
   },
   "dependencies": {

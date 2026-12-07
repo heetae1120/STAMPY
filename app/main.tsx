@@ -42,7 +42,7 @@ function App() {
     const m = match(pattern, path);
     if (m) { Comp = C; params = m; break; }
   }
-  if (LocalOperations && document.querySelector('meta[name="stampy-phase02"]')
+  if (__STAMPY_PHASE02__ && LocalOperations && document.querySelector('meta[name="stampy-phase02"]')
     && /^\/(campaign-ops|admin|experiences|login|my)(\/|$)/.test(path)
     && !['/my/profile','/my/redemptions'].includes(path)) {
     Comp = LocalOperations;
