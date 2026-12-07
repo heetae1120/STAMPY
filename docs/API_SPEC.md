@@ -14,6 +14,25 @@ Node 서버의 실제 경로는 모두 `/api/v1` 아래다. 성공 응답은 `{d
 
 목록 파라미터는 `q,kind,category,state,channel,region,window,sort,lat,lng`이고 상세는 UUID다. 개발 목록은 결과 배열을 반환한다. 상용 커서·별도 지도 매장 검증 및 운영 리소스 예산은 아래 목표 계약에 속한다. [서버 라우트](../server/http.mjs)
 
+## Phase 03 로컬 API
+
+아래 경로의 공통 접두어는 `/api/v1`입니다. 변경 요청은 기존 JSON·동일 출처 규칙을 따릅니다. 일반 형식은 `{data}`입니다. CSV 응답은 같은 구조의 `{filename,csv}`를 브라우저에서 파일로 저장합니다.
+
+| 경로 | 메서드 및 역할 |
+| --- | --- |
+| `/services/products`, `/services/estimate`, `/services/inquiries` | 공개 GET 상품, POST 계산·상담 |
+| `/business/directory/{brands,venues}` 및 `/:id` | 사업자 GET·POST 목록/등록, PATCH 항목 |
+| `/business/campaigns` 및 `/:id` | 사업자 GET 목록·상세, POST 등록, PATCH 편집. 운영자는 상세 GET 사용 |
+| `/business/campaigns/:id/{submit,clone,candidates}` | 사업자 POST 검토, 복제, 후보 제출 |
+| `/business/applicants/:id/bookmark` | 사업자 POST 관심 표시 |
+| `/business/campaigns/:id/content-export`, `/business/reports/:id?format=csv` | 사업자·운영자 GET CSV. 보고서에서 쿼리 생략 시 집계 JSON |
+| `/business/notifications`, `/business/inquiries`, `/business/settings` | 사업자 GET, 문의 POST, 설정 PATCH. 알림 읽음은 기존 `/me/notifications/:id/read` 사용 |
+| `/admin/business-directory`, `/admin/business-venues/:id/verification` | 운영자 GET 디렉터리, POST 검증 |
+| `/admin/service-products`, `/admin/service-products/:id`, `/admin/service-products/:id/versions` | 운영자 GET 목록과 이력, PATCH 구성 |
+| `/admin/business-inquiries`, `/admin/business-inquiries/:id/reply` | 운영자 GET 문의, POST 상태·답변 |
+
+목록은 `q`, `state`, `brand_id`, `venue_id`를 사용하며, 신청과 콘텐츠는 `q`, `status`, `channel`, `history`, `review`로 필터링합니다. 다른 조직 항목은 404, 역할 위반은 403, 이전 버전 쓰기는 409, 검증 실패는 422를 반환합니다. 기존 `/manage/campaigns/:id/selection`의 최종 선정과 `shipping_info`는 운영자 전용입니다. [권한](BUSINESS_PERMISSIONS.md)
+
 ## 운영 목표 API
 
 기본 경로 `/api/v1`. JSON의 단건은 `{data: object}`, 목록은 `{data: [], nextCursor: string|null}`로 반환한다. 커서는 서버가 정렬 키와 마지막 ID를 포함해 발급하며 임의 조작은 거부한다. 기본 20건, 최대 100건은 초기 설계값이다. UTC ISO 8601과 KRW 정수만 사용하고 서버에서 요청·응답 DTO를 검증한다. 다중 필드 오류는 기존 `ApiError` 구조를 유지한다.

@@ -4,7 +4,7 @@
 
 **사이트 주소:** [https://heetae1120.github.io/STAMPY/](https://heetae1120.github.io/STAMPY/)
 
-> 현재는 **데모 버전**입니다. 브랜드·체험단·상품은 예시입니다. 신청·리뷰·스탬프·교환은 브라우저 localStorage에만 저장됩니다. 상용화 1차 산출물은 설계 문서이며 실제 회원 시스템, 결제와 발송은 후속 구현 범위입니다.
+> **공개 사이트는 데모 버전**입니다. 공개 데모의 예시 체험단·신청·리뷰·스탬프·교환은 브라우저에 저장됩니다. 사업자 센터와 캠페인 운영은 아래의 로컬 개발 서버와 별도 데이터베이스에서 확인할 수 있습니다.
 
 ## 상용화 1차 설계
 
@@ -13,6 +13,16 @@
 - [운영 아키텍처](docs/ARCHITECTURE.md) · [데이터베이스 모델](docs/DATABASE_SCHEMA.md)
 - [API 계약과 프론트 전환](docs/API_SPEC.md) · [인증과 권한](docs/AUTH_PLAN.md)
 - [주문·결제·환불](docs/PAYMENT_PLAN.md) · [개발 로드맵과 테스트](docs/DEVELOPMENT_ROADMAP.md)
+
+## Phase 03 사업자 센터
+
+Phase 02와 같은 개발 서버에서 [개발 계정 선택](http://127.0.0.1:8080/STAMPY/campaign-ops)으로 들어가 사업자 계정을 선택하세요. [사업자 센터](http://127.0.0.1:8080/STAMPY/business)에서 브랜드·매장 등록, 캠페인 검토 요청, 선정 후보 제출, 체험 진행, 콘텐츠·보고서 확인을 할 수 있습니다. [제휴 페이지](http://127.0.0.1:8080/STAMPY/brands)의 상품·예상 비용·상담은 개발 DB와 연결됩니다.
+
+- [사업자 서비스](docs/BUSINESS_PLATFORM.md) · [업무 흐름](docs/BUSINESS_WORKFLOW.md) · [권한](docs/BUSINESS_PERMISSIONS.md)
+- [상품·견적](docs/SERVICE_PRODUCT_POLICY.md) · [화면 안내](docs/BUSINESS_UI_GUIDE.md) · [Phase 03 구현 보고](docs/PHASE_03_REPORT.md)
+- `npm run test:phase03`으로 실서버 요청과 DB를 검증합니다. 로컬 화면 빌드 `npm run build:phase02` 후 `npm run test:business-browser`로 Chrome 검증을 실행합니다. Chrome 설치 경로가 다르면 `STAMPY_CHROME`을 지정하세요.
+
+실제 가입·사업자 인증·결제는 후속 단계입니다. 공개 사이트를 배포하는 변경은 이번 작업에 포함하지 않았습니다.
 
 ## Phase 02 로컬 체험단 운영
 

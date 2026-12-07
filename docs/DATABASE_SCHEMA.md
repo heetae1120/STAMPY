@@ -26,6 +26,19 @@
 | 보고서·등급 | `campaign_reports(campaign_id, version, snapshot, generated_at, published_at)`, `reviewer_grade_rules(version, config, effective_at)`, `reviewer_grade_history(user_id, rule_version, grade, aggregates, calculated_at)`, `campaign_recommendations(user_id, campaign_id, rule_version, reason_code, expires_at)` | 조직별 보고서. 집계 기준/시점 표시, 추정 매출·SNS 지표를 실적으로 표기하지 않음. 등급은 완료율·기한·이행 기준 |
 | 시스템 | `notifications(user_id, type, ref_id, read_at)`, `notification_preferences(user_id, channel, kind, enabled)`, `outbox_events(topic, key, status, lease_until, attempts, next_attempt_at)`, `delivery_attempts(outbox_id, channel, attempt, state)`, `audit_events(actor_id, org_id, action, target, reason, request_id, created_at)`, `idempotency_records(scope, key, digest, response_ref, expires_at)`, `file_assets(owner_ref, object_key, purpose, state)` | 알림·외부 발송 구분, 감사 append-only 및 개인정보 제외, 멱등키 범위 고유, 파일 키 비공개 |
 
+## Phase 03 사업자 스키마
+
+| 모델 | 용도 |
+| --- | --- |
+| `brands`, `venues` | 조직 소속, 브랜드 프로필, 매장 위치와 검증·지도 승인, 편집 버전 |
+| `campaigns.brand_id`, `campaigns.venue_id` | 기존 캠페인의 선택 관계. 조직·브랜드 조합에 외래키 적용 |
+| `service_products`, `service_product_versions` | 활성 상태, 노출, 수량과 기간, 옵션 단가의 전체 설정과 수정 이력 |
+| `business_candidates` | 신청별 관심 상태와 후보 최초 제출 시각·사용자 |
+| `business_inquiries`, `business_inquiry_replies` | 조직 문의, 캠페인·신청 연결, 연락 정보, 견적 스냅샷, 처리 상태, 답변 |
+| `business_settings` | 조직의 업무용 이메일 |
+
+기존 `memberships`, `campaigns`, `applications`, `operations`, `reviews`, `notifications`를 재사용합니다. 사업자 보고서는 운영 상태와 승인 콘텐츠를 조회해 생성합니다. Phase 02 파일형 DB에는 추가 마이그레이션만 적용합니다. 재사용 권리와 실제 주문은 후속 모델에서 관리합니다. [권한](BUSINESS_PERMISSIONS.md)
+
 ## 쓰기 경계와 조회 인덱스
 
 - 검수는 신청→리뷰 순서로 잠그고, 승인 시 지갑까지 잠근다. `review:{review_id}`로 이중 지급을 막고 스티커 중복도 독립 제약으로 막는다. 정원은 캠페인 행 잠금으로 모든 선정과 정원 변경을 직렬화한다.

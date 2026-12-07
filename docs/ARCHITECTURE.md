@@ -6,6 +6,12 @@
 
 동일 출처 JSON, 세션 쿠키, 조직 스코프, PII를 제외한 감사 기록을 사용한다. API 명령·읽기는 하나의 DB 트랜잭션 안에서 실행한다. 상태 자동 반영은 관련 요청 시, 마감 임박 알림(48시간)은 리뷰어가 알림을 조회할 때 중복 없이 생성한다. 백그라운드 워커, 운영 보안과 배포 모델은 아래 설계대로 후속 구현한다.
 
+## Phase 03 사업자 서비스
+
+로컬 React 앱은 `/brands` 공개 유입과 `/business` 전용 업무 레이아웃을 분리합니다. 운영자는 기존 `/admin`에서 같은 DB의 업무를 처리합니다. 브라우저에서 같은 서버의 JSON API로 요청하고, 기존 개발 세션과 조직 멤버십으로 권한을 확인합니다. 상품 계산과 상담 견적 스냅샷, 캠페인 검토, 운영 이벤트와 내부 알림 기록은 서버 트랜잭션에서 처리합니다.
+
+사업자 전용 라우트와 운영 UI는 로컬 빌드에서만 포함됩니다. 표준 GitHub Pages 빌드는 기존 데모 어댑터와 별도로 유지합니다. 운영 DB, 실제 인증, API 호스팅과 알림 발송은 운영 준비 단계에서 선택합니다. [사업자 서비스](BUSINESS_PLATFORM.md)
+
 ## 권장 구성
 
 기존 React 19, 자체 라우터와 esbuild를 유지한다. TypeScript Node HTTP API를 도메인별 모듈로 구성하고, 운영 호스트의 동일 출처 `/api/v1`로 제공한다. 첫 후보는 Vercel Pro의 정적 배포·Node Functions와 Supabase의 서울 PostgreSQL·Auth·Storage 조합이다. 서울 리전은 기본 후보로 두고 백업, 로그, 이메일, 지원 경로의 처리 위치도 별도 검토한다. 공급자 계약이나 환경 구성은 1차에서 진행하지 않았다. [Vercel 서울 리전](https://vercel.com/docs/pricing/regional-pricing/icn1) · [Supabase 리전](https://supabase.com/docs/guides/platform/regions)
