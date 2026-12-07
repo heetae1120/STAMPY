@@ -6,6 +6,9 @@ import { build } from 'esbuild';
 
 const store = new Map();
 globalThis.localStorage = { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)), removeItem: k => store.delete(k) };
+// This suite models a single tab. Node's native Web Locks implementation is
+// not part of the in-memory browser fixture or a substitute for a browser test.
+Object.defineProperty(globalThis.navigator, 'locks', { value: undefined });
 const out = await build({ entryPoints: ['app/api/demo.ts'], bundle: true, write: false, format: 'esm', platform: 'neutral' });
 const api = await import('data:text/javascript;base64,' + Buffer.from(out.outputFiles[0].text).toString('base64'));
 const reject = async (p, code) => { await assert.rejects(p, e => e.code === code, 'expected ' + code); };

@@ -1,5 +1,21 @@
 # 운영 API 계약 초안
 
+## Phase 02 구현 API
+
+Node 서버의 실제 경로는 모두 `/api/v1` 아래다. 성공 응답은 `{data}`, 오류는 `{error:{code,message,fields},requestId}`다. 변경 API는 동일 출처 JSON과 발급된 개발 세션을 사용한다. 개발 계정 선택과 종료에는 이전 토큰을 폐기한다. 크로스 조직 및 다른 리뷰어 객체는 조회·변경할 수 없다.
+
+| 사용처 | 구현 경로 |
+| --- | --- |
+| 상태·테스트 계정 | GET `/health`, `/dev/identities`, `/me`, `/meta`; POST `/dev/session`, `/dev/logout` |
+| 탐색·신청 | GET `/campaigns`, `/campaigns/:id`; POST `/campaigns/:id/applications` |
+| 내 활동 | GET `/me/activity`, `/me/notifications`; POST `/me/applications/:id/{cancel,experience,review}`, `/me/notifications/:id/read` |
+| 운영/사업자 | GET·POST `/manage/campaigns`; GET·PATCH `/manage/campaigns/:id`; POST `/manage/campaigns/:id/{state,selection}`, `/manage/applications/:id/{note,experience}`; GET `/manage/campaigns/:id/report` |
+| 운영 전용 | GET `/admin/overview`; POST `/admin/reviews/:id/decision`, `/admin/stamps/adjust` |
+
+목록 파라미터는 `q,kind,category,state,channel,region,window,sort,lat,lng`이고 상세는 UUID다. 개발 목록은 결과 배열을 반환한다. 상용 커서·별도 지도 매장 검증 및 운영 리소스 예산은 아래 목표 계약에 속한다. [서버 라우트](../server/http.mjs)
+
+## 운영 목표 API
+
 기본 경로 `/api/v1`. JSON의 단건은 `{data: object}`, 목록은 `{data: [], nextCursor: string|null}`로 반환한다. 커서는 서버가 정렬 키와 마지막 ID를 포함해 발급하며 임의 조작은 거부한다. 기본 20건, 최대 100건은 초기 설계값이다. UTC ISO 8601과 KRW 정수만 사용하고 서버에서 요청·응답 DTO를 검증한다. 다중 필드 오류는 기존 `ApiError` 구조를 유지한다.
 
 ```json

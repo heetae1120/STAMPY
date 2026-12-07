@@ -14,6 +14,12 @@
 - [API 계약과 프론트 전환](docs/API_SPEC.md) · [인증과 권한](docs/AUTH_PLAN.md)
 - [주문·결제·환불](docs/PAYMENT_PLAN.md) · [개발 로드맵과 테스트](docs/DEVELOPMENT_ROADMAP.md)
 
+## Phase 02 로컬 체험단 운영
+
+Node.js 24에서 `npm ci` 후 `npm run dev:phase02`를 실행하세요. [개발 계정 화면](http://127.0.0.1:8080/STAMPY/campaign-ops)에서 운영자·사업자·리뷰어 계정을 선택할 수 있습니다. 체험단과 신청·검수·지급 이력은 파일형 PostgreSQL에 저장됩니다. `npm run test:phase02`로 로컬 HTTP와 DB 흐름을 검증할 수 있습니다.
+
+개발 폴더 `.stampy-local/`과 운영용 API는 공개 데모에 포함되지 않습니다. 가입·실제 로그인·사업자 인증·PG·외부 알림·배송은 후속 과제입니다. [로컬 운영 안내](docs/ADMIN_OPERATION_GUIDE.md) · [Phase 02 구현 보고](docs/PHASE_02_REPORT.md)
+
 ## 구조
 
 - `app/` — 현재 프론트엔드 (React 19 + 자체 라우터, esbuild로 페이지별 코드 분할)

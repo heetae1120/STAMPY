@@ -1,5 +1,11 @@
 # 운영 아키텍처
 
+## Phase 02에서 구현한 구성
+
+같은 출처의 Node HTTP 서버와 PGlite 파일형 PostgreSQL을 사용한다. SQL은 PostgreSQL 구문과 트랜잭션으로 작성했다. 이 파일형 엔진은 개발·테스트용이며, 추후 공유 PostgreSQL 연결과 인증 어댑터는 별도 개발한다. 운영/정적 배포 시 개발 서버와 계정 전환 라우트는 실행되지 않는다. 일반 빌드는 개발 UI를 포함하지 않으며 로컬 빌드는 `.stampy-local/web`에 쓴다. 데이터는 `.stampy-local/pgdata`에 기본 저장한다. [PGlite 파일 저장 방식](https://pglite.dev/docs/filesystems)
+
+동일 출처 JSON, 세션 쿠키, 조직 스코프, PII를 제외한 감사 기록을 사용한다. API 명령·읽기는 하나의 DB 트랜잭션 안에서 실행한다. 상태 자동 반영은 관련 요청 시, 마감 임박 알림(48시간)은 리뷰어가 알림을 조회할 때 중복 없이 생성한다. 백그라운드 워커, 운영 보안과 배포 모델은 아래 설계대로 후속 구현한다.
+
 ## 권장 구성
 
 기존 React 19, 자체 라우터와 esbuild를 유지한다. TypeScript Node HTTP API를 도메인별 모듈로 구성하고, 운영 호스트의 동일 출처 `/api/v1`로 제공한다. 첫 후보는 Vercel Pro의 정적 배포·Node Functions와 Supabase의 서울 PostgreSQL·Auth·Storage 조합이다. 서울 리전은 기본 후보로 두고 백업, 로그, 이메일, 지원 경로의 처리 위치도 별도 검토한다. 공급자 계약이나 환경 구성은 1차에서 진행하지 않았다. [Vercel 서울 리전](https://vercel.com/docs/pricing/regional-pricing/icn1) · [Supabase 리전](https://supabase.com/docs/guides/platform/regions)
