@@ -4,14 +4,22 @@
 
 **사이트 주소:** [https://heetae1120.github.io/STAMPY/](https://heetae1120.github.io/STAMPY/)
 
-> 현재는 **데모 버전**입니다. 브랜드·체험단·상품은 모두 예시이며, 신청·리뷰·스탬프·교환은 브라우저 localStorage에만 저장되고 실제로 처리되거나 발송되지 않습니다.
+> 현재는 **데모 버전**입니다. 브랜드·체험단·상품은 예시입니다. 신청·리뷰·스탬프·교환은 브라우저 localStorage에만 저장됩니다. 상용화 1차 산출물은 설계 문서이며 실제 회원 시스템, 결제와 발송은 후속 구현 범위입니다.
+
+## 상용화 1차 설계
+
+기준은 원격 `main`의 `2c7a0b6`입니다. 최신 작업 브랜치 비교, 데모 기능 점검과 1차 결정은 [기본 계획](docs/MASTER_PLAN.md)에 정리했습니다.
+
+- [운영 아키텍처](docs/ARCHITECTURE.md) · [데이터베이스 모델](docs/DATABASE_SCHEMA.md)
+- [API 계약과 프론트 전환](docs/API_SPEC.md) · [인증과 권한](docs/AUTH_PLAN.md)
+- [주문·결제·환불](docs/PAYMENT_PLAN.md) · [개발 로드맵과 테스트](docs/DEVELOPMENT_ROADMAP.md)
 
 ## 구조
 
-- `app/` — 새 사이트 (React 19 + 자체 라우터, esbuild로 페이지별 코드 분할)
+- `app/` — 현재 프론트엔드 (React 19 + 자체 라우터, esbuild로 페이지별 코드 분할)
   - `pages/` 홈, 소개, 이용 방법, 보물지도, 체험단 목록·상세, 리워드샵·상세, 브랜드 제휴, FAQ, 로그인, 마이페이지(`my/`), 운영 콘솔(`admin/`), 디자인 시스템(`/styleguide`)
   - `art/` 직접 그린 SVG 일러스트: STAMPY 캐릭터, 보물지도, 카테고리 섬, 스티커 24종, 보물상자, 스탬프
-  - `api/` 데이터 모델(`types.ts`)과 데모 서버(`demo.ts`)
+  - `api/` 데이터 모델(`types.ts`)과 브라우저에서 실행되는 데모 어댑터(`demo.ts`)
   - `data/` 데모 카탈로그와 FAQ
 - `assets/app/` — 빌드 결과 (커밋 대상), 경로별 `*/index.html`과 `404.html`은 빌드가 생성
 - `tests/` — 스탬프 원장·교환·검수 규칙 테스트
@@ -19,7 +27,7 @@
 
 설계, 데이터 모델, 비즈니스 규칙, 백엔드 연결 지점은 [docs/SERVICE_DESIGN.md](docs/SERVICE_DESIGN.md)에 정리했습니다.
 
-방문형 체험단의 **내 주변 지도**(네이버 지도, `/experiences?view=map`)는 유효한 NAVER Cloud Maps Key ID가 있어야 지도가 표시됩니다. 현재 설정된 키는 인증에 실패하며, 이때는 안내 화면과 매장 목록으로 대체됩니다. 설정 방법은 [docs/NAVER_MAPS_SETUP.md](docs/NAVER_MAPS_SETUP.md)를 보세요.
+방문형 체험단의 **내 주변 지도**(`/experiences?view=map`)에는 NAVER Cloud Maps Key ID와 등록된 서비스 주소가 필요합니다. 2026-11-24 기준으로 문서에 인증 설정 수정과 SDK 확인 결과가 기록돼 있습니다. 로드 실패 시 안내와 매장 목록을 표시합니다. [네이버 지도 설정](docs/NAVER_MAPS_SETUP.md)
 
 ## 개발과 빌드
 

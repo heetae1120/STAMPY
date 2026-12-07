@@ -1,0 +1,45 @@
+# 운영 API 계약 초안
+
+기본 경로 `/api/v1`. JSON의 단건은 `{data: object}`, 목록은 `{data: [], nextCursor: string|null}`로 반환한다. 커서는 서버가 정렬 키와 마지막 ID를 포함해 발급하며 임의 조작은 거부한다. 기본 20건, 최대 100건은 초기 설계값이다. UTC ISO 8601과 KRW 정수만 사용하고 서버에서 요청·응답 DTO를 검증한다. 다중 필드 오류는 기존 `ApiError` 구조를 유지한다.
+
+```json
+{"error":{"code":"QUOTA_FULL","message":"선정 인원이 가득 찼어요.","fields":{}},"requestId":"..."}
+```
+
+400 형식 오류, 401 세션 없음/만료, 403 권한, 404 비공개·미존재, 409 중복·상태·버전 충돌, 422 입력 제약, 429 요청 제한, 503 일시 장애. 429/503에는 가능한 경우 Retry-After를 제공한다. `Idempotency-Key` 동일 키·다른 요청 해시는 409. 비공개 응답은 `Cache-Control: no-store`. 권한 분류는 [인증 계획](AUTH_PLAN.md)을 따른다.
+
+| 범위 | 메서드와 경로 | 계약 |
+| --- | --- | --- |
+| 인증 | POST `/auth/register`, `/auth/login`, `/auth/logout`, `/auth/verify`, `/auth/password/reset-request`, `/auth/password/reset`; GET `/me`, `/auth/csrf` | 서버 세션. `/me`는 본인·현재 조직과 권한 요약 |
+| 공개 | GET `/campaigns`, `/campaigns/:slug`, `/venues`, `/rewards`, `/rewards/:slug`, `/service-products` | 검색·분류·정렬 조건 허용목록. `/venues`는 공개 검증 매장과 활성 캠페인, 지역·bbox·유형 필터. 상품은 활성 버전만 |
+| 문의 | POST `/brand-inquiries` | 동의·입력 검증·중복 방지·요청 제한. 수신 기록 확인 |
+| 리뷰어 | GET/PATCH `/me/profile`; GET `/me/dashboard`, `/me/applications`, `/me/reviews` | 본인 스코프. 마이페이지는 필요한 집계만 |
+| 신청 | POST `/campaigns/:id/applications`; POST `/me/applications/:id/cancel` | 채널·URL·신청서, 마감·중복·상태 확인 |
+| 리뷰 | POST `/me/applications/:id/review-submissions` | HTTPS URL, 제공 표기/체험 확인과 미션 버전, 수정 요청만 재제출 |
+| 리워드 | GET `/me/stamps`, `/me/stamps/ledger`, `/me/stickers`, `/me/redemptions`; POST `/rewards/:id/redemptions`, `/me/redemptions/:id/cancel`; POST `/me/seen` | 배송 입력은 교환 요청에만. 서버 거래 결과, 잔액·재고·한도 검증 |
+| 조직 | POST `/organizations`; GET `/organizations/:orgId/dashboard`; GET/POST `/organizations/:orgId/verification`; POST `/organizations/:orgId/invitations`; POST `/organization-invitations/accept` | 사업자 파일 목적 지정, 조직 멤버 범위 |
+| 주문 | POST `/organizations/:orgId/orders`; GET `/organizations/:orgId/orders`, `/organizations/:orgId/orders/:id`; POST `/organizations/:orgId/orders/:id/checkout`, `/organizations/:orgId/orders/:id/refund-requests` | 상품 버전·수량으로 주문, 완료 상태 조회. 구매 권리·가격은 서버 결정 |
+| PG | POST `/payments/:provider/confirm`, `/webhooks/:provider` | 브라우저 승인 요청은 로그인·주문 소유권 확인. 웹훅은 원문 검증, 큐 적재 |
+| 사업자 캠페인 | POST/GET `/organizations/:orgId/campaigns`; GET/PATCH `/organizations/:orgId/campaigns/:id`; POST `.../:id/submit`; GET `.../:id/applications`; POST `.../:id/applications/:applicationId/decision`, `.../:id/schedules`; GET `.../:id/report`; POST `/organizations/:orgId/venues` | 위임 역할과 캠페인 상태를 검증. 정원·승인된 구매 권리·동시 수정 확인. 보고서 공개 버전 |
+| 알림·추천 | GET `/me/notifications`, `/me/schedules`, `/me/grade`, `/me/recommendations`; PATCH `/me/notification-preferences`; POST `/me/notifications/:id/read` | 본인만. 추천 사유, 종료/신청 완료 캠페인 제외 |
+| 운영 | GET `/admin/{business-verifications,campaigns,reviews,orders,redemptions,brand-inquiries,audit,reconciliation}`; POST `/admin/business-verifications/:id/decision`, `/admin/campaigns/:id/decision`, `/admin/venues/:id/verification`, `/admin/venues/:id/map-approval`, `/admin/reviews/:id/decision`, `/admin/refunds/:id/decision`, `/admin/redemptions/:id/transition`, `/admin/rewards/:id/stock-adjustments`, `/admin/service-products`, `/admin/service-products/:id/versions`, `/admin/campaigns/:id/report-publications`; PATCH `/admin/brand-inquiries/:id` | 운영 권한별 큐, 조치 사유와 감사 기록. 결제 정산 조회·정정은 담당 권한만 |
+| 파일 | POST `/files/upload-intents`; POST `/files/:id/complete`; GET `/files/:id/access` | 인증·목적·사이즈를 확인한 단기 서명. 검증된 파일만 업무에 연결 |
+
+POST 쓰기는 동일 결과 재현이 필요한 경우 멱등키를 요구한다. 주문·결제·환불·교환은 특히 필수다. 주문은 201과 서버 금액/주문 참조를 반환하고, PG 결과가 불확실하면 202와 조회 경로를 반환한다. 상태 전이 PATCH와 운영 명령은 `version` 검증 후 최신 상태를 다시 반환한다. 목록·상세에서 소유자 ID나 가격·원장 직접 변경 입력을 정의하지 않는다.
+
+## 대표 쓰기 요청
+
+| 명령 | 입력 | 성공 응답의 핵심 필드 |
+| --- | --- | --- |
+| 주문 생성 | `{productVersionId, quantity}` | `{id, orderRef, amount, currency, status, expiresAt}` |
+| 결제 승인 | `{orderId, providerPaymentKey, providerOrderId, amount}` | `{orderId, paymentStatus, orderStatus}`. 입력 금액은 서버 주문과 대조용 |
+| 신청자 결정 | `{decision, version, reason?}` | `{id, status, version}` |
+| 리뷰 검수 | `{submissionVersion, decision, criteria, note}` | `{reviewId, status, awardStatus}` |
+| 상품 교환 | `{shipping:{name,phone,zip,address1,address2,memo}}` | `{id, status, cost, balance}` |
+
+## 프론트 전환 작업
+
+1. `app/api/types.ts`의 재사용 가능한 DTO를 추리고 실제 세션, 조직, 주문, 페이지 응답 DTO를 추가한다. 데모 상태 타입은 분리한다.
+2. API 인터페이스와 데모/HTTP 어댑터를 두고 데모 빌드에서만 `demo.ts`를 포함한다. 계약 테스트를 둘 다 실행하되 서버만 권한과 원자성을 검증한다.
+3. `useDemo`·`useDemoState` 및 동기 selector를 로그인, 홈·레이아웃, 목록·지도, 마이페이지, 운영 콘솔 순으로 리소스별 읽기 훅으로 바꾼다. `useAsync`의 전역 상태 구독은 쿼리 키와 변이 후 무효화로 전환한다. 세션 전환 시 캐시를 초기화하고 늦게 도착한 요청은 무시한다.
+4. `useAction`의 대기/오류 경험을 유지하고 서버 확인 후에만 성공 토스트·잔액·신청 상태를 갱신한다. 처리 중 결제는 서버 상태를 다시 조회한다. 서버 장애에서 데모 데이터로 자동 대체하지 않는다.
