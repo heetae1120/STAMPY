@@ -1,0 +1,148 @@
+
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import { createServer } from 'node:http';
+import { readFile } from 'node:fs/promises';
+import { resolve, sep } from 'node:path';
+import { identities } from './db.mjs';
+import { getCampaign, moveCampaign, publicCampaigns, publicDetail, refreshStates, writeCampaign } from './campaigns.mjs';
+import { apply, cancelApplication, decideApplications, applicationNote, updateExperience, submitReview, moderate, adjustStamps, reminders } from './workflow.mjs';
+import { activity, manageList, manageDetail, report, overview } from './queries.mjs';
+import { HttpError, requireThat, uuid } from './validation.mjs';
+import { one } from './records.mjs';
+import { STICKERS } from '../app/data/catalog.ts';
+
+const hash=token=>createHash('sha256').update(token).digest('hex');
+const methods=new Set(['GET','POST','PATCH']);
+const routes=[];
+function route(method,pattern,fn,auth=true) { routes.push({method,pattern,fn,auth}); }
+const staticFiles=new Map([['js','text/javascript'],['css','text/css'],['svg','image/svg+xml'],['png','image/png'],
+  ['webp','image/webp'],['jpg','image/jpeg'],['jpeg','image/jpeg'],['woff2','font/woff2']]);
+const shellPaths=/^\/(?:|about|how-it-works|explore|experiences(?:\/[a-z0-9-]+)?|rewards(?:\/[a-z0-9-]+)?|brands|faq|login|my(?:\/[a-z-]+)?|admin|styleguide|campaign-ops)(?:\/)?$/;
+async function readBody(req) {
+  if(!String(req.headers['content-type']).startsWith('application/json'))throw new HttpError(415,'CONTENT_TYPE','JSON 요청이 필요해요.');
+  const chunks=[];
+  let size=0;
+  for await (const chunk of req){
+    size+=chunk.length;
+    if(size>64*1024)throw new HttpError(413,'BODY_TOO_LARGE','입력 데이터가 너무 커요.');
+    chunks.push(chunk);
+  }
+  try {
+    const body=JSON.parse(Buffer.concat(chunks).toString('utf8'));
+    if(body&&typeof body==='object'&&!Array.isArray(body))return body;
+  } catch {}
+  throw new HttpError(400,'INVALID_JSON','JSON 객체를 보내 주세요.');
+}
+function sessionCookie(value,maxAge){return 'phase02='+value+'; Path=/; HttpOnly; SameSite=Strict; Max-Age='+maxAge;}
+function sessionToken(req){return /(?:^|;\s*)phase02=([a-f0-9]{64})(?:;|$)/.exec(req.headers.cookie??'')?.[1];}
+
+route('GET',/^\/health$/,async ({tx})=>({status:'ok',database:(await tx.query('SELECT 1 AS ok')).rows[0].ok,mode:'local'}),false);
+route('GET',/^\/dev\/identities$/, async()=>identities,false);
+route('POST',/^\/dev\/session$/,async({tx,b,req,res})=>{
+  const identity=identities.find(account=>account.id===b.id);
+  requireThat(identity,'개발 계정을 찾을 수 없어요.',404,'NOT_FOUND');
+  const previous=sessionToken(req);
+  if(previous)await tx.query('DELETE FROM dev_sessions WHERE token_hash=$1',[hash(previous)]);
+  await tx.query('DELETE FROM dev_sessions WHERE expires_at<=now()');
+  const token=randomBytes(32).toString('hex');
+  await tx.query("INSERT INTO dev_sessions VALUES($1,$2,now()+interval '8 hours')",[hash(token),identity.id]);
+  res.setHeader('set-cookie',sessionCookie(token,28800));
+  return identity;
+},false);
+route('POST',/^\/dev\/logout$/,async({tx,req,res})=>{
+  const token=sessionToken(req);
+  if(token)await tx.query('DELETE FROM dev_sessions WHERE token_hash=$1',[hash(token)]);
+  res.setHeader('set-cookie',sessionCookie('',0));
+  return {ok:true};
+},false);
+route('GET',/^\/me$/,async({actor})=>actor);
+route('GET',/^\/meta$/,async({tx})=>({stickers:STICKERS.map(({id,name})=>({id,name})),
+  organizations:(await tx.query('SELECT * FROM organizations ORDER BY id')).rows}));
+route('GET',/^\/campaigns$/,({tx,query,now})=>publicCampaigns(tx,query,now),false);
+route('GET',/^\/campaigns\/([^/]+)$/,({tx,m,actor})=>publicDetail(tx,m[1],actor),false);
+route('POST',/^\/campaigns\/([^/]+)\/applications$/,({tx,m,actor,b,now})=>apply(tx,actor,m[1],b,now));
+route('GET',/^\/me\/activity$/,({tx,actor})=>activity(tx,actor));
+route('POST',/^\/me\/applications\/([^/]+)\/cancel$/,({tx,actor,m})=>cancelApplication(tx,actor,m[1]));
+route('POST',/^\/me\/applications\/([^/]+)\/experience$/,({tx,actor,m,b})=>updateExperience(tx,actor,m[1],b));
+route('POST',/^\/me\/applications\/([^/]+)\/review$/,({tx,actor,m,b,now})=>submitReview(tx,actor,m[1],b,now));
+route('GET',/^\/me\/notifications$/,async({tx,actor,now})=>{
+  await reminders(tx,actor,now);
+  return (await tx.query('SELECT * FROM notifications WHERE account_id=$1 ORDER BY created_at DESC,id LIMIT 100',[actor.id])).rows;
+});
+route('POST',/^\/me\/notifications\/([^/]+)\/read$/,({tx,actor,m})=>
+  one(tx,'UPDATE notifications SET read_at=COALESCE(read_at,now()) WHERE id=$1 AND account_id=$2 RETURNING *',[uuid(m[1]),actor.id]));
+route('GET',/^\/manage\/campaigns$/,({tx,actor})=>manageList(tx,actor));
+route('POST',/^\/manage\/campaigns$/,({tx,actor,b})=>writeCampaign(tx,actor,b));
+route('GET',/^\/manage\/campaigns\/([^/]+)$/,({tx,actor,m,query})=>manageDetail(tx,actor,m[1],query));
+route('PATCH',/^\/manage\/campaigns\/([^/]+)$/,({tx,actor,m,b})=>writeCampaign(tx,actor,b,m[1]));
+route('POST',/^\/manage\/campaigns\/([^/]+)\/state$/,({tx,actor,m,b,now})=>moveCampaign(tx,actor,m[1],b,now));
+route('POST',/^\/manage\/campaigns\/([^/]+)\/selection$/,({tx,actor,m,b})=>decideApplications(tx,actor,m[1],b));
+route('POST',/^\/manage\/applications\/([^/]+)\/note$/,({tx,actor,m,b})=>applicationNote(tx,actor,m[1],b));
+route('POST',/^\/manage\/applications\/([^/]+)\/experience$/,({tx,actor,m,b})=>updateExperience(tx,actor,m[1],b));
+route('GET',/^\/manage\/campaigns\/([^/]+)\/report$/,({tx,actor,m})=>report(tx,actor,m[1]));
+route('POST',/^\/admin\/reviews\/([^/]+)\/decision$/,({tx,actor,m,b})=>moderate(tx,actor,m[1],b));
+route('POST',/^\/admin\/stamps\/adjust$/,({tx,actor,b})=>adjustStamps(tx,actor,b));
+route('GET',/^\/admin\/overview$/,({tx,actor,now})=>overview(tx,actor,now));
+
+export function createAppServer(db,{mode,clock=()=>new Date(),root=process.cwd(),reportError=()=>{}}={}) {
+  if(!['development','test'].includes(mode)||process.env.NODE_ENV==='production'||process.env.STAMPY_ENV==='production')throw new Error('Phase 02 server is restricted to development/test.');
+  const server=createServer(async(req,res)=>{
+    const requestId=randomUUID();
+    const send=(status,body)=>{
+      res.writeHead(status,{'content-type':'application/json; charset=utf-8','cache-control':'no-store','x-content-type-options':'nosniff'});
+      res.end(JSON.stringify(body));
+    };
+    try {
+      const bound=server.address();
+      const origin='http://127.0.0.1:'+bound.port;
+      requireThat(req.headers.host==='127.0.0.1:'+bound.port,'허용되지 않은 개발 서버 주소예요.',403,'FORBIDDEN');
+      const url=new URL(req.url,origin);
+      if(!url.pathname.startsWith('/api/')){
+        requireThat(req.method==='GET','허용되지 않은 요청이에요.',405,'METHOD_NOT_ALLOWED');
+        if(url.pathname==='/'){res.writeHead(302,{location:'/STAMPY/'});return res.end();}
+        if(url.pathname.startsWith('/STAMPY/')){
+          const relative=decodeURIComponent(url.pathname.slice('/STAMPY'.length));
+          if(shellPaths.test(relative)){
+            const html=(await readFile(resolve(root,'.stampy-local/web/index.html'),'utf8')).replace('<head>','<head>\n<meta name="stampy-phase02" content="local"><link rel="stylesheet" href="/STAMPY/assets/app/phase02.css">');
+            res.writeHead(200,{'content-type':'text/html; charset=utf-8','cache-control':'no-store'});
+            return res.end(html);
+          }
+          if(/^\/(assets|vendor)\/[\w./-]+$/.test(relative)&&!relative.split('/').includes('..')){
+            const file=relative==='/assets/app/phase02.css' ? resolve(root,'app/phase02/operations.css') :
+              resolve(root,relative.startsWith('/assets/app/')?'.stampy-local/web'+relative:'.'+relative);
+            const type=staticFiles.get(file.split('.').pop());
+            if(type&&file.startsWith(resolve(root)+sep)){
+              const data=await readFile(file).catch(()=>null);
+              if(data){res.writeHead(200,{'content-type':type});return res.end(data);}
+            }
+          }
+        }
+        return send(404,{error:{code:'NOT_FOUND',message:'페이지를 찾을 수 없어요.'},requestId});
+      }
+      requireThat(methods.has(req.method),'허용되지 않은 요청이에요.',405,'METHOD_NOT_ALLOWED');
+      if(req.method!=='GET') requireThat(req.headers.origin===origin,'같은 개발 사이트에서 요청해 주세요.',403,'ORIGIN');
+      const path=url.pathname.replace(/^\/api\/v1(?=\/)/,'');
+      const item=routes.find(r=>r.method===req.method&&r.pattern.test(path));
+      requireThat(item,'API를 찾을 수 없어요.',404,'NOT_FOUND');
+      const body=req.method==='GET'?{}:await readBody(req);
+      const now=clock().toISOString();
+      const data=await db.transaction(async tx=>{
+        const token=sessionToken(req);
+        const actor=token?(await tx.query(`SELECT u.id,u.nickname,r.role,m.organization_id FROM dev_sessions s
+          JOIN accounts u ON u.id=s.account_id JOIN account_roles r ON r.account_id=u.id
+          LEFT JOIN memberships m ON m.account_id=u.id WHERE s.token_hash=$1 AND s.expires_at>now()`,[hash(token)])).rows[0]:null;
+        if(item.auth)requireThat(actor,'개발 계정을 선택해 주세요.',401,'AUTH_REQUIRED');
+        if(/^\/(campaigns|manage|admin|me\/)/.test(path))await refreshStates(tx,now);
+        return item.fn({tx,actor,m:path.match(item.pattern),b:body,req,res,query:url.searchParams,now});
+      });
+      send(200,{data});
+    } catch (error) {
+      if(error instanceof URIError)return send(400,{error:{code:'BAD_PATH',message:'요청 주소를 확인해 주세요.'},requestId});
+      const known=error instanceof HttpError;
+      if(!known)reportError(error,requestId);
+      send(known?error.status:500,{error:{code:known?error.code:'INTERNAL',message:known?error.message:'처리 중 오류가 발생했어요.',
+        fields:known?error.fields:{}},requestId});
+    }
+  });
+  return server;
+}
