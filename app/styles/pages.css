@@ -189,7 +189,10 @@ legend.label, .label { font-weight: 700; font-size: 14.5px; margin-bottom: 6px; 
 .ex-steps { margin: 12px 0; padding-left: 20px; display: grid; gap: 4px; }
 
 /* ---------- Brands ---------- */
-.brands-hero { padding: 40px 0; background: linear-gradient(#e2f1fb, #fff8eb00); }
+.brands-hero { padding: 54px 0; background: linear-gradient(135deg, #f7f2ff, #fffaf1); }
+.brands-challenges { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,230px),1fr)); gap: 12px; }
+.brands-challenges li { border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; background: #fff; }
+.brands-challenges small { display: block; color: var(--grape); }
 .brands-hero-grid { display: grid; grid-template-columns: 1.1fr 1fr; gap: 30px; align-items: center; }
 .brands-hero .lead { margin-top: 14px; }
 .brands-art { position: relative; justify-self: center; }

@@ -1,6 +1,7 @@
-// For brands & store owners. Upgraded in place from the original brand page:
-// same submitInquiry flow (demo storage), now with offline-store fields.
-import { useId, useRef, useState } from 'react';
+import { lazy, Suspense, useId, useRef, useState } from 'react';
+import { localCampaignMode } from '../phase02/model';
+declare const __STAMPY_PHASE02__: boolean;
+const LocalServices = __STAMPY_PHASE02__ ? lazy(() => import('../business/Services')) : null;
 import type { BusinessType, CampaignKind } from '../api/types';
 import { submitInquiry, type InquiryForm } from '../api/demo';
 import { useAction } from '../api/hooks';
@@ -21,6 +22,9 @@ const BUSINESS: { id: BusinessType; label: string; art: string; example: string 
 const PRODUCT: { id: BusinessType; label: string } = { id: 'product', label: '제품 브랜드(배송형)' };
 const KINDS: [CampaignKind, string][] = [['visit', '방문형 (매장 방문)'], ['delivery', '배송형 (제품 배송)'], ['editorial', '기자단 (정보형 글)']];
 
+const challenges=['리뷰어를 직접 찾아 모집하기','신청자 확인과 일정 조율','리뷰 마감, 누락과 노쇼 확인','제출 링크와 결과 정리'];
+const catalog=['방문형 체험단 모집','배송형 체험단 모집','블로그 콘텐츠 체험단','인스타그램 콘텐츠 체험단','숏폼 콘텐츠 체험단','복합 채널 캠페인','맞춤형 캠페인'];
+const examples=[['생활용품','일주일 사용 후 세척과 보관 편의 기록'],['전자제품','설치 과정과 사용 환경 소개'],['패션','착용감과 사이즈 정보 정리'],['온라인 브랜드','주문부터 개봉까지 구매 경험 기록'],['신규 출시 상품','첫 사용 과정과 기능별 체험 후기']];
 const BENEFITS = [
   ['새로운 고객의 실제 방문', '아직 가게를 모르는 손님이 직접 방문해 메뉴와 공간을 경험해요.'],
   ['지역 기반 체험단 탐색', '검증된 매장은 리뷰어의 ‘내 주변 지도’에 위치와 함께 표시돼요.'],
@@ -31,12 +35,13 @@ const BENEFITS = [
 ];
 
 const STEPS = [
-  ['제휴 문의', '아래 문의 폼에 매장 정보와 원하는 체험단을 남겨요.'],
-  ['매장·캠페인 등록', '주소와 위치를 확인하고 제공 메뉴, 인원, 방문 일정을 정해요.'],
+  ['캠페인 등록', '제공 혜택, 콘텐츠 채널, 모집 조건과 일정을 입력해요.'],
+  ['운영 검토', '운영자가 캠페인 조건과 미션을 확인해요.'],
   ['체험단 모집', '체험단 목록과 내 주변 지도에 모집 공고가 올라가요.'],
-  ['리뷰어 선정', '신청자의 채널과 체험 계획을 보고 선정해요.'],
-  ['방문과 체험', '선정된 리뷰어가 예약한 날짜에 매장을 방문해요.'],
-  ['리뷰 제출과 결과 확인', '제출된 리뷰를 검수하고 링크를 모아 확인해요.'],
+  ['리뷰어 선정', '사업자가 후보를 제안하면 운영자가 최종 선정해요.'],
+  ['방문·배송 체험', '방문 일정과 배송 상태를 확인해요.'],
+  ['리뷰 제출·검수', '운영자가 제공 표기와 미션 이행 여부를 살펴요.'],
+  ['결과 확인', '승인 콘텐츠 링크와 모집·체험 결과를 보고서에서 확인해요.'],
 ];
 
 const OPS: [string, 'now' | 'demo' | 'later', string][] = [
@@ -45,7 +50,7 @@ const OPS: [string, 'now' | 'demo' | 'later', string][] = [
   ['신청자 확인과 선정', 'demo', '운영 콘솔에서 선정·미선정 처리'],
   ['방문 일정·예약 안내', 'demo', '상세 페이지에 기간·시간·예약 방법 안내 (예약 시스템 연동은 예정)'],
   ['리뷰 제출 현황과 검수', 'demo', '제출 링크 확인, 미션 기준 검수, 스탬프 지급'],
-  ['사장님 전용 대시보드', 'later', '내 매장 체험단만 보는 화면'],
+  ['사장님 전용 대시보드', 'demo', '캠페인 현황, 다음 일정, 신청자, 승인 콘텐츠와 보고서'],
   ['비용 결제·정산', 'later', '운영 정책 확정 후 제공'],
 ];
 
@@ -53,10 +58,10 @@ const FAQ: [string, string][] = [
   ['어떤 매장이 신청할 수 있나요?', '카페, 식당, 베이커리, 미용실, 공방처럼 손님이 직접 방문하는 매장과 지역 서비스, 제품 브랜드 모두 문의할 수 있어요. 실제로 운영 중인지와 주소를 확인한 뒤 진행해요.'],
   ['체험단은 몇 명까지 모집할 수 있나요?', '매장 규모와 제공 메뉴에 맞춰 상담에서 정해요. 아직 최소·최대 인원 기준은 확정되지 않았어요.'],
   ['제공 메뉴는 직접 정하나요?', '네. 제공할 메뉴나 서비스, 동반 가능 여부, 방문 가능한 요일과 시간은 사장님이 정하고 함께 다듬어요.'],
-  ['리뷰어 선정은 어떻게 진행하나요?', '신청서의 체험 계획과 리뷰 채널을 보고 선정해요. 직접 고르거나 운영팀에 맡길 수 있도록 준비하고 있어요.'],
+  ['리뷰어 선정은 어떻게 진행하나요?', '신청서의 체험 계획과 리뷰 채널을 보고 선정해요. 사업자가 선정 후보를 제출하면 운영팀이 최종 검토해요.'],
   ['방문 일정은 어떻게 조율하나요?', '공고에 방문 기간, 시간, 예약 방법을 적어 두고 선정된 리뷰어가 그 안에서 예약해요. 예약 시스템 연동은 아직 제공하지 않아요.'],
   ['체험단 운영 비용은 얼마인가요?', '비용 정책이 아직 확정되지 않았어요. 상담에서 안내해 드려요.'],
-  ['모집 후 리뷰는 어떻게 확인하나요?', '제출된 리뷰 링크와 검수 상태를 확인할 수 있어요. 지금은 운영 콘솔에서 데모로 제공되고, 사장님 전용 화면은 준비 중이에요.'],
+  ['모집 후 리뷰는 어떻게 확인하나요?', '제출된 리뷰 링크와 검수 상태를 확인할 수 있어요. 사업자 센터에서 콘텐츠를 확인하고 승인된 링크를 CSV로 내려받을 수 있어요.'],
   ['네이버 지도에는 어떻게 표시되나요?', '매장 주소와 실제 위치가 일치하는지 확인하고 노출을 승인한 매장만 ‘내 주변 지도’에 빨간 도장 마커로 표시돼요. 네이버 지도 서비스 자체의 장소 정보나 검색 순위와는 관계가 없어요.'],
 ];
 
@@ -96,6 +101,7 @@ export default function Brands() {
     else requestAnimationFrame(() => document.querySelector<HTMLElement>('.inquiry-card .has-err input, .inquiry-card .has-err select, .inquiry-card .has-err textarea')?.focus());
   };
   const toForm = (e?: React.MouseEvent) => {
+    if(localCampaignMode)return;
     e?.preventDefault();
     document.getElementById('inquiry')?.scrollIntoView({ behavior: 'smooth' });
     document.getElementById(id + 'c')?.focus({ preventScroll: true });
@@ -106,12 +112,13 @@ export default function Brands() {
       <section className="brands-hero">
         <div className="wrap brands-hero-grid">
           <div>
-            <p className="eyebrow">For Store Owners & Brands</p>
-            <h1 className="h-display">우리 가게를 경험할<br />새로운 손님을 만나보세요.</h1>
-            <p className="lead">우리 매장의 매력을 직접 경험하고,<br />솔직한 리뷰로 기록할 체험단을 모집해 보세요.</p>
+            <p className="eyebrow">사장님·브랜드</p>
+            <h1 className="h-display">체험단 모집부터<br />리뷰 관리까지</h1>
+            <p className="lead">신청자 확인, 방문·배송 일정, 리뷰 검수와 결과 보고서를 STAMPY 한곳에서 관리하세요.</p>
             <div className="row-btns" style={{ marginTop: 24 }}>
-              <a className="btn btn-primary" href="#inquiry" onClick={toForm}>우리 매장 체험단 문의하기</a>
-              <a className="btn" href="#how" onClick={e => { e.preventDefault(); document.getElementById('how')?.scrollIntoView({ behavior: 'smooth' }); }}>진행 방식 보기</a>
+              <a className="btn btn-primary" href="#how">체험단 진행 알아보기</a>
+              <a className="btn" href="#cost">예상 비용 확인</a>
+              <a className="btn" href={localCampaignMode?'#business-contact':'#inquiry'} onClick={toForm}>제휴 상담 신청</a>
             </div>
             <ul className="audience" aria-label="이런 분께 맞아요">
               {['카페', '식당', '베이커리', '미용실', '공방', '지역 서비스', '제품 브랜드'].map(a => <li key={a}>{a}</li>)}
@@ -127,11 +134,15 @@ export default function Brands() {
       </section>
 
       <div className="wrap">
+        <section className="section" aria-labelledby="challenge-title">
+          <h2 id="challenge-title" className="h2">체험단 운영에서 시간을 쓰는 일</h2>
+          <ul className="brands-challenges">{challenges.map(item=><li key={item}>{item}</li>)}</ul>
+        </section>
         <section className="section" aria-labelledby="ben-title">
           <Reveal className="section-head"><p className="eyebrow">Service</p><h2 id="ben-title" className="h2">우리 매장에 맞는 체험단을 모집해 보세요</h2>
             <p className="lead">매출 상승이나 검색 상위 노출을 약속하지 않아요. 실제 방문 경험과 솔직한 기록을 만드는 데 집중해요.</p></Reveal>
           <ul className="benefit-grid b6">
-            {BENEFITS.map(([t, d], i) => <Reveal as="li" key={t} delay={i * 50} className="benefit card"><span className="benefit-no num">{String(i + 1).padStart(2, '0')}</span><b className="h3">{t}</b><p className="small muted">{d}</p></Reveal>)}
+            {BENEFITS.map(([t, d], i) => <Reveal as="li" key={t} delay={i * 50} className="benefit card"><b className="h3">{t}</b><p className="small muted">{d}</p></Reveal>)}
           </ul>
         </section>
 
@@ -149,6 +160,7 @@ export default function Brands() {
             {BUSINESS.map(b => (
               <li key={b.id} className="card biz"><Sticker art={b.art} size={52} /><div><b>{b.label}</b> <DemoBadge text="예시" /><p className="small muted">{b.example}</p></div></li>
             ))}
+            {examples.map(([name,example])=><li key={name} className="card biz"><div><b>{name}</b> <DemoBadge text="예시"/><p className="small muted">{example}</p></div></li>)}
           </ul>
         </section>
 
@@ -171,11 +183,20 @@ export default function Brands() {
 
         <section className="section" aria-labelledby="op-title">
           <Reveal className="section-head"><p className="eyebrow">Campaign Operation</p><h2 id="op-title" className="h2">모집부터 리뷰 관리까지</h2>
-            <p className="lead">지금 쓸 수 있는 기능과 앞으로 연결할 기능을 나눠 안내해요.</p></Reveal>
+            <p className="lead">사업자 센터에서 신청자, 방문·배송 상태, 콘텐츠와 다음 일정을 확인해요.</p>
+            {localCampaignMode&&<Link className="btn btn-primary" to="/business">사업자 센터 열기</Link>}</Reveal>
           <div className="table-wrap"><table className="adm-table ops-table">
             <thead><tr><th>기능</th><th>상태</th><th>내용</th></tr></thead>
             <tbody>{OPS.map(([t, st, d]) => <tr key={t}><td><b>{t}</b></td><td><span className={'badge ' + (st === 'now' ? 'badge-open' : st === 'demo' ? 'badge-demo' : 'badge-closed')}>{st === 'now' ? '제공 중' : st === 'demo' ? '데모로 체험 가능' : '연동 예정'}</span></td><td className="small">{d}</td></tr>)}</tbody>
           </table></div>
+        </section>
+
+        <section id="cost" className="section" aria-labelledby="cost-title">
+          <h2 id="cost-title" className="h2">서비스 상품 및 예상 비용</h2>
+          {localCampaignMode&&LocalServices?<><p>개발 환경에서 예시 조건으로 계산하고 상담을 접수할 수 있어요.</p>
+            <Suspense fallback={<p role="status">상품을 불러오는 중…</p>}><LocalServices publicPage/></Suspense></>:
+            <><p>모집 인원, 콘텐츠 채널과 운영 기간에 따라 구성이 달라져요. 비용은 상담에서 확인해 주세요.</p>
+              <ul className="brands-challenges">{catalog.map(name=><li key={name}>{name} <small>상담 필요</small></li>)}</ul></>}
         </section>
 
         <section className="section" aria-labelledby="bfaq-title">
@@ -185,7 +206,7 @@ export default function Brands() {
           </div>
         </section>
 
-        <section id="inquiry" className="section inquiry" aria-labelledby="iq-title">
+        {!localCampaignMode&&<section id="inquiry" className="section inquiry" aria-labelledby="iq-title">
           <div className="inquiry-grid">
             <div>
               <p className="eyebrow">Contact</p>
@@ -249,7 +270,7 @@ export default function Brands() {
               )}
             </div>
           </div>
-        </section>
+        </section>}
       </div>
     </>
   );
