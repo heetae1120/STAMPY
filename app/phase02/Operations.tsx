@@ -1,4 +1,5 @@
 
+import AdminBusiness from '../business/AdminBusiness';
 import {useEffect,useState} from 'react';
 import {Link,useLocation} from '../router';
 import {STICKERS} from '../data/catalog';
@@ -72,7 +73,7 @@ export default function Operations(){
  const identity=useRemote<Actor>('/me',rev);
  const actor=identity.data;
  const browse=path==='/experiences', detail=path.startsWith('/experiences/');
- const admin=path==='/admin'&&!!actor&&actor.role!=='reviewer';
+ const admin=path==='/admin'&&actor?.role==='admin';
  const my=path.startsWith('/my')&&actor?.role==='reviewer';
  const id=query.get('campaign');
  const filters=new URLSearchParams(query);filters.delete('view');
@@ -83,7 +84,7 @@ export default function Operations(){
  const accounts=useRemote<Actor[]>(path==='/campaign-ops'||path==='/login'?'/dev/identities':'',rev);
  const meta=useRemote<Meta>(admin?'/meta':'',rev);
  const manage=useRemote<Campaign[]>(admin&&!id?'/manage/campaigns':'',rev);
- const managed=useRemote<Management>(admin&&id?'/manage/campaigns/'+id+'?'+selectors:'',rev);
+ const managed=useRemote<Management>(admin&&id?'/business/campaigns/'+id+'?'+selectors:'',rev);
  const result=useRemote<Report>(admin&&id?'/manage/campaigns/'+id+'/report':'',rev);
  const overview=useRemote<Overview>(admin&&!id&&actor?.role==='admin'?'/admin/overview':'',rev);
  const activity=useRemote<Activity>(my?'/me/activity':'',rev);
@@ -108,6 +109,7 @@ export default function Operations(){
    {detail&&(campaign.data?<CampaignDetails c={campaign.data} actor={actor} reload={refresh}/>:!error&&<p role="status">상세 내용을 불러오는 중…</p>)}
    {admin&&meta.data&&(!id?<section>
      <h1 className="h1">{actor.role==='admin'?'운영자 대시보드':'사업자 체험단'}</h1>
+     <AdminBusiness revision={rev} refresh={refresh}/>
      {overview.data&&<AdminOverview overview={overview.data} change={change}/>}
      {manage.data&&<ManagerList rows={manage.data} actor={actor} meta={meta.data} change={change}/>}
    </section>:managed.data&&<ManagerDetail key={id} data={managed.data} report={result.data} actor={actor} meta={meta.data} change={change} query={query}/>)}

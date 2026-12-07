@@ -21,7 +21,7 @@ export interface Campaign extends Record<keyof typeof timing,string> {
   id:string; title:string; state:string; version:number; organization_id:string; kind:Kind; category:keyof typeof categories;
   quota:number; stamps:number; sticker_id:string; channels:ChannelKey[]; applicants?:number; distanceKm?:number|null; mapEligible?:boolean;
   application?:{id:string;status:string};
-  details:{brand:string;venue:string;image:string;gallery:string[];offer:string;benefit:string;eligibility:string[];conditions:string[];
+  details:{brand:string;venue:string;offering?:string;image:string;gallery:string[];offer:string;benefit:string;eligibility:string[];conditions:string[];
     mission:string[];keywords:string[];notices:string[];region:string;
     visit?:{address:string;latitude:number;longitude:number;naverUrl:string;hours:string;reservation:boolean;companions:number;excludedDays:number[];menu:string;extraCost:string};
     delivery?:{options:string[];method:string;expectedAt:string;feePayer:string}}
@@ -32,7 +32,8 @@ export interface Application {
  mission:string[]; experience_state?:string; scheduled_at?:string; tracking?:string; schedule_request?:string; shipping_registered?:boolean;
  review_id?:string; review_status?:string; revision?:number; review_reason?:string; review_due?:string;
  content?:{url:string; additional:string[]; message:string; experienced:boolean;disclosed:boolean;missions:number[]};
- participated?:number; approved?:number; history?:{title:string;category:string;review:string}[];
+ candidate?:{bookmarked:boolean;submitted_at:string|null};
+ participated?:number; approved?:number; history?:{title:string;category:string;region?:string;review:string}[];
  decisions?:{revision:number;decision:string;reason:string}[];
 }
 export interface Audit {action:string;target:string;reason:string;actor_id:string;created_at:string}

@@ -115,7 +115,7 @@ export function ManagerDetail({data,actor,meta,report,change,query}:{data:Manage
    <button className="btn">신청자 검색</button>
   </form>
   {c.state==='selecting'&&applicants.length>0&&<ActionForm button="선정 상태 저장" run={f=>change('/manage/campaigns/'+c.id+'/selection',{ids:f.getAll('ids'),status:f.get('status'),reason:f.get('reason')})}>
-   <fieldset><legend>개별 또는 다중 선택</legend>{applicants.filter(a=>a.status!=='cancelled').map(a=><label key={a.id}><input type="checkbox" name="ids" value={a.id}/> {a.nickname} · {label(a.status)}</label>)}</fieldset>
+   <fieldset><legend>개별 또는 다중 선택</legend>{applicants.filter(a=>a.status!=='cancelled').map(a=><label key={a.id}><input type="checkbox" name="ids" value={a.id}/> {a.nickname} · {label(a.status)} {a.candidate?.submitted_at?'· 사업자 추천 후보':''}</label>)}</fieldset>
    <Select label="선정 처리" name="status" options={{selected:'선정',reserve:'예비 선정',excluded:'선정 제외',applied:'선정 취소'}}/>
    <Area label="선정 처리 사유" name="reason" required/>
   </ActionForm>}

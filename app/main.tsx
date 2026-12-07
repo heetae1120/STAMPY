@@ -33,6 +33,8 @@ const NotFound = page(() => import('./pages/NotFound'));
 declare const __STAMPY_PHASE02__: boolean;
 const LocalOperations = __STAMPY_PHASE02__ ? page(() => import('./phase02/Operations')) : null;
 
+const BusinessPortal = __STAMPY_PHASE02__ ? page(() => import('./business/Portal')) : null;
+
 function App() {
   const { path } = useLocation();
   const first = useRef(true);
@@ -52,6 +54,9 @@ function App() {
     if (first.current) { first.current = false; return; }
     document.getElementById('main')?.focus({ preventScroll: true });
   }, [path]);
+  if (__STAMPY_PHASE02__ && BusinessPortal && document.querySelector('meta[name="stampy-phase02"]') && /^\/business(?:\/|$)/.test(path)) {
+    return <Suspense fallback={<Loader />}><BusinessPortal params={{}} /></Suspense>;
+  }
   return (
     <Layout>
       <Suspense fallback={<Loader />}>
