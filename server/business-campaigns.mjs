@@ -63,7 +63,9 @@ export async function cloneCampaign(tx,actor,id,b,now) {
   const details={...row.details};
   if(details.delivery)details.delivery={...details.delivery,expectedAt:new Date(Date.parse(details.delivery.expectedAt)+shift).toISOString()};
   const data={...row,...details,...schedule,title:text(b.title,'title',120),quota:b.quota??row.quota,channels:b.channels??row.channels};
-  return row.brand_id?saveBusinessCampaign(tx,actor,data):writeCampaign(tx,actor,data);
+  const saved=await (row.brand_id?saveBusinessCampaign(tx,actor,data):writeCampaign(tx,actor,data));
+  await audit(tx,actor.id,saved.id,'campaign.clone',row.id,'캠페인 복제·재진행',{from:row.id,quota:data.quota,recruit_start:start});
+  return saved;
 }
 export async function campaignDetail(tx,actor,id,query) {
   if(actor.role!=='admin')business(actor);

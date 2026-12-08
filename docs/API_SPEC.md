@@ -114,6 +114,17 @@ Node 서버의 실제 경로는 모두 `/api/v1` 아래다. 성공 응답은 `{d
 
 POST 쓰기는 동일 결과 재현이 필요한 경우 멱등키를 요구한다. 주문·결제·환불·교환은 특히 필수다. 주문은 201과 서버 금액/주문 참조를 반환하고, PG 결과가 불확실하면 202와 조회 경로를 반환한다. 상태 전이 PATCH와 운영 명령은 `version` 검증 후 최신 상태를 다시 반환한다. 목록·상세에서 소유자 ID나 가격·원장 직접 변경 입력을 정의하지 않는다.
 
+## Phase 07 개발 서버 분석 API (구현됨)
+
+| 영역 | 경로 | 비고 |
+| --- | --- | --- |
+| 사업자 분석 | GET `/business/analytics`, `/business/analytics/campaigns/:id`, `/business/analytics/compare?ids=`, `/business/analytics/export?dataset=`; POST `/business/campaigns/:id/costs` | 자기 조직만. 다른 조직 id는 404 |
+| 결과 보고서 | GET/POST `/business/report-files`; GET `/business/report-files/:id`, `/:id/pdf`, `/:id/csv` | 스냅샷, PDF(`application/pdf`), CSV(`text/csv`), 다운로드 기록·한도 |
+| 리뷰어 분석 | GET `/reviewer/analytics`, `/reviewer/analytics/export?type=` | 본인 기록만 |
+| 운영자 분석 | GET `/admin/console/analytics`, `/admin/console/analytics/export`, `/admin/console/reports`; POST `/admin/console/costs`; PATCH `/admin/console/budgets/:month` | `analytics.*`, `cost.*`, `report.read` |
+
+응답은 `{data}`이며 파일 응답만 예외다. 오류 코드: `RATE_LIMITED`(429), `PDF_UNAVAILABLE`(503), `CAMPAIGN_NOT_COMPLETED`(422), `VALIDATION`(422). [분석 플랫폼](ANALYTICS_PLATFORM.md)
+
 ## 대표 쓰기 요청
 
 | 명령 | 입력 | 성공 응답의 핵심 필드 |

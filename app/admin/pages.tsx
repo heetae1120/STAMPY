@@ -7,12 +7,14 @@ import Content from './Content';
 import Settings from './Settings';
 import { AuditLog, Permissions } from './Security';
 import Automation from './Automation';
+import Analytics from './Analytics';
 
 export interface PageContext {query:URLSearchParams;revision:number;refresh:()=>void}
 // Console sections added in Phase 06 sub-phases; each one checks its own permissions on the server.
 export function consolePages({query,revision,refresh}:PageContext):Record<string,(session:ConsoleSession)=>ReactNode>{
  return {
   '/admin/inbox':()=><Inbox query={query} revision={revision} refresh={refresh}/>,
+  '/admin/analytics':session=><Analytics query={query} revision={revision} refresh={refresh} session={session}/>,
   '/admin/rewards':session=><Rewards query={query} revision={revision} refresh={refresh} session={session}/>,
   '/admin/content':session=><Content query={query} revision={revision} refresh={refresh} session={session}/>,
   '/admin/settings':session=><Settings revision={revision} refresh={refresh} session={session}/>,

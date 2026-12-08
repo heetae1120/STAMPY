@@ -45,8 +45,8 @@ function App() {
     if (m) { Comp = C; params = m; break; }
   }
   if (__STAMPY_PHASE02__ && LocalOperations && document.querySelector('meta[name="stampy-phase02"]')
-    && /^\/(campaign-ops|admin|experiences|login|my)(\/|$)/.test(path)
-    && path!=='/my/redemptions') {
+    && /^\/(campaign-ops|admin|experiences|login|my|rewards)(\/|$)/.test(path)) {
+    // Local mode: reward shop and redemptions come from the development server, never from the demo store.
     Comp = LocalOperations;
   }
   useEffect(() => {

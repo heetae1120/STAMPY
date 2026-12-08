@@ -1,0 +1,68 @@
+import { Link } from '../router';
+import { api, displayTime } from '../phase02/model';
+import { DataState, useBusinessData } from '../business/model';
+import { Badge, ConsoleForm } from '../admin/ui';
+
+// Reward shop on the development server. Balance, stock and redemptions come from the server ledger only;
+// if the server fails, the error is shown and nothing falls back to the public demo store.
+export interface RewardItem {id:string;name:string;description:string;cost:number;stock:number;per_account_limit:number|null;redeemed:number}
+interface Catalog {items:RewardItem[];balance:number;enabled:boolean}
+export interface Redemption {id:string;item_id:string;item_name:string;cost:number;status:'requested'|'fulfilled'|'cancelled'|'rejected';decision_note:string;created_at:string;updated_at:string}
+
+const statuses={requested:'처리 대기',fulfilled:'지급 완료',cancelled:'취소·환급',rejected:'반려·환급'};
+const tones={requested:'info',fulfilled:'ok',cancelled:undefined,rejected:'warn'} as const;
+
+// Why an item cannot be redeemed right now, or null when it can.
+function blocked(item:RewardItem,catalog:Catalog){
+ if(!catalog.enabled)return '지금은 교환을 잠시 멈췄어요';
+ if(item.stock<1)return '품절';
+ if(item.per_account_limit&&item.redeemed>=item.per_account_limit)return '교환 한도 도달';
+ if(catalog.balance<item.cost)return '스탬프 '+(item.cost-catalog.balance)+'개 부족';
+ return null;
+}
+function Redeem({item,catalog,refresh}:{item:RewardItem;catalog:Catalog;refresh:()=>void}){
+ const reason=blocked(item,catalog);
+ if(reason)return <p className="ac-note">{reason}</p>;
+ return <ConsoleForm button={'스탬프 '+item.cost+'개로 교환'} idempotent onDone={refresh}
+  confirm={item.name+'을(를) 스탬프 '+item.cost+'개로 교환할까요? 처리 전에는 취소하면 스탬프를 돌려받아요.'}
+  run={f=>api('/reviewer/rewards/'+item.id+'/redeem',{idempotencyKey:f.get('key'),expectedCost:item.cost})}/>;
+}
+function ItemFacts({item}:{item:RewardItem}){
+ return <p className="ac-note">필요 스탬프 {item.cost}개 · 재고 {item.stock}개{item.per_account_limit?' · 1인 '+item.per_account_limit+'회 (사용 '+item.redeemed+'회)':''}</p>;
+}
+export function RewardShop({revision,refresh}:{revision:number;refresh:()=>void}){
+ const data=useBusinessData<Catalog>('/reviewer/rewards',revision);
+ return <><h1>리워드샵</h1>
+  <p>개발 서버의 스탬프 원장과 재고로 교환해요. 공개 데모 사이트의 교환 기록과는 섞이지 않아요.</p>
+  <DataState state={data} retry={refresh}>{catalog=><>
+   <div className="rv-tags"><span>사용 가능 스탬프 {catalog.balance}개</span><Link to="/my/redemptions">교환 내역</Link><Link to="/my/stamps">스탬프 원장</Link></div>
+   {catalog.items.length?<ul className="rv-list">{catalog.items.map(item=><li key={item.id}>
+     <h2 className="h3"><Link to={'/rewards/'+item.id}>{item.name}</Link></h2>
+     {item.description&&<p>{item.description}</p>}<ItemFacts item={item}/>
+     <Redeem item={item} catalog={catalog} refresh={refresh}/>
+   </li>)}</ul>:<p className="rv-empty">지금 교환할 수 있는 리워드가 없어요.</p>}
+  </>}</DataState></>;
+}
+export function RewardDetail({id,revision,refresh}:{id:string;revision:number;refresh:()=>void}){
+ const data=useBusinessData<Catalog>('/reviewer/rewards',revision);
+ return <DataState state={data} retry={refresh}>{catalog=>{
+  const item=catalog.items.find(x=>x.id===id);
+  if(!item)return <><h1>리워드를 찾을 수 없어요</h1><p>판매가 끝났거나 없는 상품이에요. <Link to="/rewards">리워드샵으로</Link></p></>;
+  return <><p><Link to="/rewards">리워드샵</Link></p><h1>{item.name}</h1>
+   {item.description&&<p>{item.description}</p>}<ItemFacts item={item}/>
+   <p>사용 가능 스탬프 {catalog.balance}개 · 상품 옵션과 배송형 리워드는 아직 제공하지 않아요.</p>
+   <Redeem item={item} catalog={catalog} refresh={refresh}/></>;
+ }}</DataState>;
+}
+export function Redemptions({revision,refresh}:{revision:number;refresh:()=>void}){
+ const data=useBusinessData<Redemption[]>('/reviewer/redemptions',revision);
+ return <><h1>리워드 교환 내역</h1>
+  <p>처리 대기 중인 교환은 취소할 수 있고, 취소하거나 반려되면 사용한 스탬프를 한 번 돌려받아요.</p>
+  <DataState state={data} retry={refresh}>{rows=>rows.length?<ul className="rv-list">{rows.map(r=><li key={r.id}>
+   <h2 className="h3">{r.item_name} <Badge tone={tones[r.status]}>{statuses[r.status]}</Badge></h2>
+   <p className="ac-note">스탬프 {r.cost}개 · 신청 {displayTime(r.created_at)}{r.status!=='requested'?' · 처리 '+displayTime(r.updated_at):''}</p>
+   {r.decision_note&&r.status!=='requested'&&<p>{r.decision_note}</p>}
+   {r.status==='requested'&&<ConsoleForm button="교환 취소" confirm="교환을 취소하고 스탬프를 돌려받을까요?" onDone={refresh}
+    run={()=>api('/reviewer/redemptions/'+r.id+'/cancel',{})}/>}
+  </li>)}</ul>:<p className="rv-empty">아직 교환한 리워드가 없어요. <Link to="/rewards">리워드샵 보기</Link></p>}</DataState></>;
+}

@@ -12,10 +12,12 @@ import Calendar from './Calendar';
 import { ActivityDetail, ActivityList } from './Activity';
 import { BookmarkPage, Recommendations } from './Discovery';
 import { NoticeLink, Notifications, Support } from './Inbox';
+import { ReviewerAnalytics } from './Analytics';
+import { RewardDetail, RewardShop, Redemptions } from './Rewards';
 import { stage, type ReviewerData, type SavedCampaign, type Stats } from './model';
 
 const pages=[['/my','개요'],['/my/experiences','나의 체험단'],['/my/calendar','캘린더'],['/my/bookmarks','찜'],['/my/stickerbook','스티커북'],
- ['/my/stats','활동 통계'],['/my/notifications','알림'],['/my/profile','프로필'],['/my/support','고객지원']];
+ ['/rewards','리워드샵'],['/my/redemptions','교환 내역'],['/my/stats','활동 통계'],['/my/notifications','알림'],['/my/profile','프로필'],['/my/support','고객지원']];
 const rules={completed:'완료 활동',approved:'승인 리뷰',mission:'미션 이행률',onTime:'기한 준수율',issues:'미이행 기록 기준'};
 const categoryName=(key:string)=>key==='special'?'특별':categories[key as keyof typeof categories]??({home:'홈·인테리어',tech:'테크',kids:'키즈',sports:'스포츠',local:'지역',travel:'여행'}[key]??key);
 function Next({data}:{data:ReviewerData}){
@@ -35,7 +37,7 @@ function MetricGroups({stats:s}:{stats:Stats}){
     </section>)}</div>
  </>;
 }
-function StatsPage({data}:{data:ReviewerData}){
+function StatsPage({data,query}:{data:ReviewerData;query:URLSearchParams}){
  const {stats:s,growth:g,profile:p}=data;
  return <><h1>활동 통계와 포트폴리오</h1><p>이 화면은 내 활동 기록이에요. 프로필 공개 범위는 <Link to="/my/profile">프로필 설정</Link>에서 바꿀 수 있어요.</p>
    <section className="card p2-panel"><h2>{p.nickname} · LV.{g.rank.level} {g.rank.name}</h2><p>{g.rank.benefits}</p><Next data={data}/>
@@ -44,6 +46,7 @@ function StatsPage({data}:{data:ReviewerData}){
      </li>)}</ul>{g.history.length?<ul>{g.history.map(h=><li key={h.id}>{displayTime(h.changed_at)} · LV.{h.old_level} → LV.{h.new_level}</li>)}</ul>:<p>아직 등급 변경 이력이 없어요.</p>}</details>
    </section>
    <MetricGroups stats={s}/>
+   <ReviewerAnalytics query={query}/>
    <section className="rv-section"><h2>승인 콘텐츠와 참여 브랜드</h2>{s.completedRows.length?<ul className="rv-list">{s.completedRows.map(c=><li key={c.id}>
      <strong>{c.title}</strong><p>{c.brand} · {categoryName(c.category)} · {kinds[c.kind]} · {channels[c.channel as keyof typeof channels]} · {displayTime(c.date)}</p>
      {c.links.map((url,i)=><a key={i} href={url} target="_blank" rel="noopener noreferrer">콘텐츠 {i+1} 열기 </a>)}
@@ -87,7 +90,7 @@ function Dashboard({data,revision,refresh}:{data:ReviewerData;revision:number;re
     <div><h1>{data.profile.nickname}님의 활동</h1><p>LV.{data.growth.rank.level} {data.growth.rank.name}</p><Next data={data}/></div>
     <Mascot pose="flag" size={76}/></header>
    <div className="rv-tags"><Link to="/my/stamps">스탬프 {data.balance}개</Link><Link to="/my/stickerbook">스티커 {data.stickers.length}장</Link>
-     <Link to="/my/stats">완료 체험 {data.stats.completed}건</Link><Link to="/my/redemptions">리워드 교환 내역 · 데모</Link><Link to="/explore">보물지도</Link></div>
+     <Link to="/my/stats">완료 체험 {data.stats.completed}건</Link><Link to="/my/redemptions">리워드 교환 내역</Link><Link to="/explore">보물지도</Link></div>
    <section className="card p2-panel"><h2>지금 해야 할 활동</h2>
      {urgent.length?<ul>{urgent.map(a=><li key={a.id}><Link to={'/my/experiences/'+a.id}>{a.title}</Link> · {stage(a)}
         {a.scheduled_at?' · 방문 '+displayTime(a.scheduled_at):a.review_due?' · 리뷰 마감 '+displayTime(a.review_due):''}</li>)}</ul>:<p>지금 할 일이 없어요.</p>}
@@ -102,14 +105,17 @@ export default function Workspace({path,query,revision,refresh}:{path:string;que
  const dashboard=useBusinessData<ReviewerData>('/reviewer/dashboard',revision);
  const id=path.startsWith('/my/experiences/')?path.split('/')[3]:null;
  return <div className="rv-workspace">
-   <nav className="rv-nav" aria-label="나의 활동">{pages.map(([url,name])=><Link to={url} key={url} aria-current={path===url||id&&url==='/my/experiences'?'page':undefined}>{name}</Link>)}</nav>
+   <nav className="rv-nav" aria-label="나의 활동">{pages.map(([url,name])=><Link to={url} key={url} aria-current={path===url||id&&url==='/my/experiences'||url==='/rewards'&&path.startsWith('/rewards/')?'page':undefined}>{name}</Link>)}</nav>
    {id?<ActivityDetail key={id} id={id} revision={revision} refresh={refresh}/>:
    path==='/my/calendar'?<Calendar query={query} revision={revision} refresh={refresh}/>:
    path==='/my/bookmarks'?<BookmarkPage query={query} revision={revision} refresh={refresh}/>:
    path==='/my/support'?<Support query={query} revision={revision} refresh={refresh}/>:
+   path==='/rewards'?<RewardShop revision={revision} refresh={refresh}/>:
+   path.startsWith('/rewards/')?<RewardDetail id={path.split('/')[2]} revision={revision} refresh={refresh}/>:
+   path==='/my/redemptions'?<Redemptions revision={revision} refresh={refresh}/>:
    <DataState state={dashboard} retry={refresh}>{data=>{
      if(path==='/my/profile')return <Profile profile={data.profile} refresh={refresh}/>;
-     if(path==='/my/stats')return <StatsPage data={data}/>;
+     if(path==='/my/stats')return <StatsPage data={data} query={query}/>;
      if(path==='/my/notifications')return <Notifications query={query} revision={revision} refresh={refresh} profile={data.profile}/>;
      if(path==='/my/stickerbook')return <Stickers data={data}/>;
      if(path==='/my/stamps')return <><h1>스탬프 {data.balance}개</h1><LedgerList rows={data.ledger}/></>;

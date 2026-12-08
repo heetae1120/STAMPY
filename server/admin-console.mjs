@@ -7,6 +7,8 @@ import { addSupportNote, adjustBalance, disputeDetail, disputeEvent, disputes, o
 import './admin-extensions.mjs';
 import { adminAccounts, auditLog, changeRole, exportAudit } from './admin-security.mjs';
 import { automationOverview, runNow, updateRule } from './automation.mjs';
+import { registerAdminAnalyticsRoutes } from './analytics/admin.mjs';
+import { registerAdminReportRoutes } from './reports/reports.mjs';
 import { entryDetail, listEntries, listSettings, publicContent, publishEntry, saveEntry, settingHistory, updateSetting } from './admin-content.mjs';
 
 // Phase 06 admin console API. Each route declares the permission the HTTP guard checks before it runs;
@@ -73,5 +75,7 @@ export function registerAdminConsoleRoutes(route) {
 
   admin('GET', /^\/admin\/console\/automation$/, 'automation.read', ({ tx, actor }) => automationOverview(tx, actor));
   admin('POST', /^\/admin\/console\/automation\/run$/, 'automation.run', ({ tx, actor, now }) => runNow(tx, actor, now));
+  registerAdminAnalyticsRoutes(admin);
+  registerAdminReportRoutes(admin);
   admin('PATCH', /^\/admin\/console\/automation\/([a-z0-9-]+)$/, 'automation.manage', ({ tx, actor, m, b }) => updateRule(tx, actor, m[1], b));
 }

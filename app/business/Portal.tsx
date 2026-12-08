@@ -8,8 +8,9 @@ import Wizard from './Wizard';
 import Services, { InquiryFields } from './Services';
 import { Directory } from './Directory';
 import { CampaignWork } from './Work';
+import { BusinessAnalytics } from './Analytics';
 
-const menus={business:'개요',campaigns:'캠페인',applicants:'신청자',reviews:'리뷰 콘텐츠',reports:'결과 보고서',brands:'브랜드',venues:'매장',
+const menus={business:'개요',campaigns:'캠페인',applicants:'신청자',reviews:'리뷰 콘텐츠',reports:'결과 보고서',analytics:'성과 분석',brands:'브랜드',venues:'매장',
  notifications:'알림',services:'상품·비용',inquiries:'문의',settings:'설정'};
 const statuses=['draft','pending','changes','approved','scheduled','open','closed','selecting','experiencing','reviewing','completed','cancelled','archived'];
 const events:Record<string,string>={'campaign.create':'캠페인 등록','campaign.edit':'캠페인 수정','campaign.state':'캠페인 상태 변경',
@@ -153,6 +154,7 @@ function Workspace({actor,path,query,revision,refresh}:{actor:Actor;path:string;
        <DataState state={meta} retry={refresh}>{data=>id==='new'?<><h1>새 캠페인 등록</h1><Wizard brands={brandList} venues={venueList} meta={data}/></>:
          <CampaignWork key={id} id={id!} query={query} refresh={refresh} revision={revision} brands={brandList} venues={venueList} meta={data}/>}</DataState>
      }</DataState>}</DataState>}
+     {group==='analytics'&&<BusinessAnalytics query={query}/>}
      {group==='services'&&<><h1>서비스 상품과 예상 비용</h1><Services/></>}
      {group==='notifications'&&<Notifications rev={revision} refresh={refresh}/>}
      {group==='inquiries'&&<Inquiries query={query} rev={revision} refresh={refresh}/>}

@@ -5,6 +5,7 @@ import { Link, navigate } from '../router';
 import { ActionForm, Area, Field, Select } from '../phase02/forms';
 import { api, asKst, categories, channels, displayTime, kinds, label, localTime, timing, timeKeys, type Meta } from '../phase02/model';
 import { DataState } from './model';
+import { CampaignAnalyticsView } from './Analytics';
 import { inquiryKinds, percent, saveCsv, Section, useBusinessData, type BusinessCampaign, type BusinessDetail, type BusinessReport, type DirectoryRecord, type WorkApplication } from './model';
 import Wizard from './Wizard';
 
@@ -122,7 +123,7 @@ export function CampaignWork({id,query,refresh,revision,brands,venues,meta}:{id:
      {!applicants.some(a=>a.review_status)&&<p>조건에 맞는 콘텐츠가 없어요.</p>}
      {applicants.filter(a=>a.review_status).map(a=><Content key={a.id} a={a} c={c}/>)}<Export id={id} filters={query}/>
    </Section>}
-   {tab==='report'&&<ReportView id={id} revision={revision}/>}
+   {tab==='report'&&<><CampaignAnalyticsView id={id} revision={revision} refresh={refresh}/><ReportView id={id} revision={revision}/></>}
    {tab==='clone'&&<Section title="새 캠페인으로 복제">
     <p>이전 설정을 새 초안에 복사합니다. 모집 시작일을 기준으로 일정이 이동하며, 저장 후 날짜와 조건을 다시 수정할 수 있어요.</p>
     <ActionForm button="새 초안 만들기" run={async f=>{
@@ -130,7 +131,8 @@ export function CampaignWork({id,query,refresh,revision,brands,venues,meta}:{id:
       navigate(root+saved.id+'?tab=edit');refresh();
     }}><Field label="새 캠페인명" name="title" value={c.title+' 재진행'} required/>
       <Field label="새 모집 시작 (KST)" name="recruit_start" type="datetime-local" required/>
-      <Field label="새 모집 인원" name="quota" type="number" value={c.quota} required/>
+      <Field label="새 모집 인원" name="quota" type="number" value={Number(query.get('quota'))>0?Number(query.get('quota')):c.quota} required/>
+      {query.get('quota')&&<p>성과 분석 제안에 따라 모집 인원을 채워 두었어요. 저장 전에 직접 확인해 주세요.</p>}
     </ActionForm>
    </Section>}
  </>}</DataState>;

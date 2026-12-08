@@ -39,7 +39,8 @@ export default function Operations(){
  const adminPath=path==='/admin'||path.startsWith('/admin/');
  const admin=adminPath&&actor?.role==='admin';
  const campaignsView=admin&&sectionFor(path,query)==='/admin/campaigns';
- const my=path.startsWith('/my')&&actor?.role==='reviewer';
+ const reviewerPath=path.startsWith('/my')||path==='/rewards'||path.startsWith('/rewards/');
+ const my=reviewerPath&&actor?.role==='reviewer';
  const id=query.get('campaign');
  const filters=new URLSearchParams(query);filters.delete('view');
  const recommended=query.get('view')==='recommended'&&actor?.role==='reviewer';
@@ -90,7 +91,7 @@ export default function Operations(){
      business:<AdminBusiness revision={rev} refresh={refresh}/>,
    }}/>}
    {my&&<ReviewerWorkspace path={path} query={query} revision={rev} refresh={refresh}/>}
-   {(adminPath&&!admin||path.startsWith('/my')&&!my)&&identity.error&&<p><Link to="/campaign-ops">역할에 맞는 개발 계정을 선택해 주세요</Link></p>}
-   {actor&&(adminPath&&!admin||path.startsWith('/my')&&!my)&&<p><Link to="/campaign-ops">이 화면에 접근할 수 있는 개발 계정 선택</Link></p>}
+   {(adminPath&&!admin||reviewerPath&&!my)&&identity.error&&<p><Link to="/campaign-ops">역할에 맞는 개발 계정을 선택해 주세요</Link></p>}
+   {actor&&(adminPath&&!admin||reviewerPath&&!my)&&<p><Link to="/campaign-ops">이 화면에 접근할 수 있는 개발 계정 선택</Link></p>}
  </div>;
 }

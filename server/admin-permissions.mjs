@@ -18,6 +18,8 @@ export const PERMISSIONS = {
   'audit.read': '감사 로그 보기', 'audit.export': '감사 로그 내보내기',
   'admin.permission.read': '관리자 권한 보기', 'admin.permission.manage': '관리자 권한 부여·회수',
   'automation.read': '자동화 보기', 'automation.manage': '자동화 규칙 편집', 'automation.run': '자동화 수동 실행',
+  'analytics.read': '분석 센터 보기', 'analytics.export': '분석 CSV 내보내기', 'cost.read': '내부 비용·예산 보기',
+  'cost.manage': '내부 비용·예산 등록', 'report.read': '사업자 결과 보고서 이력 보기',
 };
 
 export async function loadAdminAccess(tx, accountId) {

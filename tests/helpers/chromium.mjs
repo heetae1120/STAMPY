@@ -18,27 +18,30 @@ export async function until(check,label){
  }
  assert.fail(label);
 }
-export async function chromium(t,prepare){
+// `existing.origin` drives a server the test already started (for example tests/helpers/server.mjs with a test clock).
+export async function chromium(t,prepare,existing){
  const chrome=process.env.STAMPY_CHROME??'C:/Program Files/Google/Chrome/Application/chrome.exe';
  assert(existsSync(chrome),'set STAMPY_CHROME to the Chromium executable');
  const profile=await mkdtemp(join(tmpdir(),'stampy-browser-'));
- const db=await openDatabase('memory://');
+ const db=existing?null:await openDatabase('memory://');
  const errors=[];
- const server=createAppServer(db,{mode:'test',reportError:e=>errors.push(e.message)});
+ const server=existing?null:createAppServer(db,{mode:'test',reportError:e=>errors.push(e.message)});
  let browser, socket;
  t.after(async()=>{
    socket?.close();
    if(browser?.exitCode===null){
      const stopped=once(browser,'exit');browser.kill();await stopped;
    }
-   if(server.listening)await new Promise(resolve=>server.close(resolve));
-   await db.close();
+   if(server?.listening)await new Promise(resolve=>server.close(resolve));
+   await db?.close();
    await rm(profile,{recursive:true,force:true,maxRetries:10,retryDelay:200});
  });
- await seed(db);
- if(prepare)await prepare(db);
- await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
- const origin='http://127.0.0.1:'+server.address().port;
+ if(!existing){
+   await seed(db);
+   if(prepare)await prepare(db);
+   await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+ }
+ const origin=existing?existing.origin:'http://127.0.0.1:'+server.address().port;
  browser=spawn(chrome,['--headless=new','--disable-gpu','--no-first-run','--remote-debugging-port=0','--user-data-dir='+profile,'about:blank'],{stdio:'ignore',windowsHide:true});
  const port=await until(async()=>(await readFile(join(profile,'DevToolsActivePort'),'utf8').catch(()=>'' )).split('\n')[0],'Chromium connection');
  const target=(await (await fetch('http://127.0.0.1:'+port+'/json/list')).json()).find(tab=>tab.type==='page');

@@ -72,6 +72,19 @@
 
 리워드 잔액은 별도 열 없이 `stamp_ledger` 합계입니다. 교환은 차감 행, 취소·반려는 환급 행을 새로 씁니다. 적용된 마이그레이션은 체크섬으로 잠겨 있으므로 고치지 않고 새 파일을 추가합니다. [관리자 콘솔](ADMIN_PLATFORM.md)
 
+## Phase 07 분석·리포트 스키마
+
+| 마이그레이션 | 모델 | 용도 |
+| --- | --- | --- |
+| `009_analytics_reporting.sql` | 권한 5종 추가 | `analytics.read`, `analytics.export`, `cost.read`, `cost.manage`, `report.read`를 기존 역할에 부여 |
+| | `campaign_cost_records` | 사업자 입력 캠페인 비용(정정은 음수 행, 수정 불가) |
+| | `operational_cost_records`, `reward_budgets`, `reward_budget_versions` | 내부 리워드 운영 비용, 월 예산과 이력 |
+| | `reward_items.unit_cost`, `reward_redemptions.unit_cost` | 내부 단가와 교환 시점 스냅샷 |
+| | `generated_reports`, `report_renders`, `report_download_events` | 보고서 스냅샷, PDF 렌더, 다운로드 기록(모두 수정 불가) |
+| | `analytics_export_events` | 분석 CSV 내보내기 기록(수정 불가) |
+
+미리 계산한 KPI 테이블은 없다. [분석 데이터 모델](ANALYTICS_DATA_MODEL.md)
+
 ## 쓰기 경계와 조회 인덱스
 
 - 검수는 신청→리뷰 순서로 잠그고, 승인 시 지갑까지 잠근다. `review:{review_id}`로 이중 지급을 막고 스티커 중복도 독립 제약으로 막는다. 정원은 캠페인 행 잠금으로 모든 선정과 정원 변경을 직렬화한다.
