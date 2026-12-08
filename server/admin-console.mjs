@@ -5,6 +5,7 @@ import { requireThat } from './validation.mjs';
 import { adjustStock, adminRewards, cancelOwnRedemption, catalog, decideRedemption, myRedemptions, redeem, saveRewardItem, stockHistory } from './rewards.mjs';
 import { addSupportNote, adjustBalance, disputeDetail, disputeEvent, disputes, openDispute, stampAccounts, stampLedger, supportDetail, supportList } from './admin-operations.mjs';
 import './admin-extensions.mjs';
+import { adminAccounts, auditLog, changeRole, exportAudit } from './admin-security.mjs';
 import { entryDetail, listEntries, listSettings, publicContent, publishEntry, saveEntry, settingHistory, updateSetting } from './admin-content.mjs';
 
 // Phase 06 admin console API. Each route declares the permission the HTTP guard checks before it runs;
@@ -63,4 +64,9 @@ export function registerAdminConsoleRoutes(route) {
   admin('GET', /^\/admin\/console\/settings$/, 'settings.read', ({ tx, actor }) => listSettings(tx, actor));
   admin('GET', /^\/admin\/console\/settings\/([a-z_.]+)\/history$/, 'settings.read', ({ tx, actor, m }) => settingHistory(tx, actor, m[1]));
   admin('PATCH', /^\/admin\/console\/settings\/([a-z_.]+)$/, 'settings.manage', ({ tx, actor, m, b }) => updateSetting(tx, actor, m[1], b));
+  // Permissions and audit
+  admin('GET', /^\/admin\/console\/admins$/, 'admin.permission.read', ({ tx, actor }) => adminAccounts(tx, actor));
+  admin('POST', /^\/admin\/console\/admins\/([a-z0-9-]+)\/roles$/, 'admin.permission.manage', ({ tx, actor, m, b }) => changeRole(tx, actor, m[1], b));
+  admin('GET', /^\/admin\/console\/audit$/, 'audit.read', ({ tx, actor, query }) => auditLog(tx, actor, query));
+  admin('GET', /^\/admin\/console\/audit\/export$/, 'audit.export', ({ tx, actor, query, now }) => exportAudit(tx, actor, query, now));
 }

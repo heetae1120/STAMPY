@@ -4,7 +4,7 @@
 
 ## 현재 단계
 
-06-D 완료 · 다음 06-E(관리자 권한·감사 로그)
+06-E 완료 · 다음 06-F(자동화·통합 테스트·문서)
 
 ## 인수인계 분석 (작업 시작 시점, main `7ce5a9b`)
 
@@ -65,9 +65,15 @@ Phase 05 의존성 처리 원칙: 06-C에서 리워드 상품·재고·교환·�
 - 공개 API `GET /content?kind=&audience=`(게시 스냅샷만). 로컬 체험단 목록에 게시된 배너를 일반 글로 표시
 - 화면: `app/admin/Content.tsx`, `app/admin/Settings.tsx`, `app/admin/Published.tsx`
 
+### 06-E
+- `server/admin-security.mjs`: 관리자 계정·역할 조회, 역할 부여·회수. 자기 계정 변경 금지(`SELF_CHANGE`), 내가 가지지 않은 권한이 든 역할 부여 금지(`ESCALATION`), 마지막 SUPER_ADMIN 회수 금지(모든 SUPER_ADMIN 배정을 잠근 뒤 확인, `LAST_SUPER_ADMIN`). 변경은 즉시 반영(요청마다 권한 조회)
+- 감사 로그 조회: 처리자·작업 앞부분·대상·기간 필터, 100건 단위 커서 페이지. CSV 내보내기는 `audit.export` 권한, 시작일 필수, 5,000건 제한, `= + - @`·제어문자로 시작하는 칸 앞에 `'`를 붙여 수식 실행 방지, 내보내기 자체도 감사 로그에 기록
+- 개발 서버는 `development`/`test` 모드 밖에서 시작을 거부하고(`createAppServer`, `start.mjs`), 개발 계정 세션 API도 이 서버에만 있음
+- 화면: `app/admin/Security.tsx`(관리자 권한, 감사 로그)
+
 ## 남은 작업
 
-06-E ~ 06-F (위 계획). 리뷰어 화면의 리워드샵·교환 내역은 아직 공개 데모 경로를 씁니다(API는 준비됨, 화면 연결은 Phase 07 후보).
+06-F (위 계획). 리뷰어 화면의 리워드샵·교환 내역은 아직 공개 데모 경로를 씁니다(API는 준비됨, 화면 연결은 Phase 07 후보).
 
 ## 설계 결정
 
@@ -81,7 +87,7 @@ Phase 05 의존성 처리 원칙: 06-C에서 리워드 상품·재고·교환·�
 
 | 명령 | 결과 |
 | --- | --- |
-| `npm run test:phase06` | 5/5 통과 (06-A, 06-B 작업함, 06-B 결정, 06-C, 06-D) |
+| `npm run test:phase06` | 6/6 통과 (06-A, 06-B 작업함, 06-B 결정, 06-C, 06-D, 06-E) |
 | `npm run test:phase02`, `test:phase03`, `test:phase04` | 통과 |
 | `npm run test:business-browser`, `test:reviewer-browser` | 통과 (`STAMPY_CHROME`=no-sandbox Chromium 래퍼) |
 | `npm run typecheck` | 통과 |
@@ -94,4 +100,4 @@ Phase 05 의존성 처리 원칙: 06-C에서 리워드 상품·재고·교환·�
 
 ## 다음 작업
 
-06-E 관리자 권한 관리와 감사 로그
+06-F 운영 자동화, 통합·회귀 테스트, 문서

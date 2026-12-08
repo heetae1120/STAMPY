@@ -314,3 +314,54 @@ test('06-D CMS publishes plain-text snapshots and settings are whitelisted and v
  assert.equal(paused.code,'REDEMPTION_PAUSED');
  assert.equal((await request('rookie','/reviewer/rewards')).enabled,false);
 });
+
+test('06-E role management blocks self-elevation and last SUPER_ADMIN removal; audit log is filterable and exports safely',async t=>{
+ const ctx=await start(t);
+ const {request,login,db}=ctx;
+ await login({ops:'operator',manager:'ops-manager',analyst:'analyst',support:'support-admin'});
+ const list=await request('manager','/admin/console/admins');
+ assert(list.admins.some(a=>a.id==='operator'&&a.roles[0].role==='SUPER_ADMIN'));
+ await request('analyst','/admin/console/admins',undefined,403);
+ // Only admin.permission.manage can change roles, and nobody can change their own.
+ await request('manager','/admin/console/admins/analyst/roles',{action:'grant',roleId:'SUPER_ADMIN',reason:'승격 시도'},403);
+ await request('ops','/admin/console/admins/operator/roles',{action:'revoke',roleId:'SUPER_ADMIN',reason:'자기 회수'},403);
+ await request('ops','/admin/console/admins/rookie/roles',{action:'grant',roleId:'ANALYST',reason:'리뷰어 계정'},404);
+ await request('ops','/admin/console/admins/analyst/roles',{action:'grant',roleId:'NOPE',reason:'없는 역할'},404);
+ await request('ops','/admin/console/admins/support-admin/roles',{action:'grant',roleId:'REWARD_MANAGER',reason:'리워드 업무 겸임'});
+ await request('ops','/admin/console/admins/support-admin/roles',{action:'grant',roleId:'REWARD_MANAGER',reason:'중복'},409);
+ assert((await request('support','/admin/console/session')).permissions.includes('reward.fulfill'));
+ await request('ops','/admin/console/admins/support-admin/roles',{action:'revoke',roleId:'REWARD_MANAGER',reason:'겸임 종료'});
+ assert(!(await request('support','/admin/console/session')).permissions.includes('reward.fulfill'));
+ // A second SUPER_ADMIN can be granted and can then revoke the first one.
+ await request('ops','/admin/console/admins/ops-manager/roles',{action:'grant',roleId:'SUPER_ADMIN',reason:'부재 대비 2인 체계'});
+ await request('manager','/admin/console/admins/operator/roles',{action:'revoke',roleId:'SUPER_ADMIN',reason:'교대'});
+ assert.equal((await request('ops','/admin/console/session',undefined,403)).code,'PERMISSION_DENIED');
+ // The last SUPER_ADMIN can never be removed, even by someone else who holds every permission through another role.
+ await db.query(`INSERT INTO admin_roles(id,name,description,permissions,sort_order) VALUES('TEST_SECURITY','테스트 보안','테스트 전용',$1,99)`,[Object.keys(PERMISSIONS)]);
+ await db.query("INSERT INTO admin_role_assignments(account_id,role_id) VALUES('analyst','TEST_SECURITY')");
+ const last=await request('analyst','/admin/console/admins/ops-manager/roles',{action:'revoke',roleId:'SUPER_ADMIN',reason:'마지막 회수 시도'},409);
+ assert.equal(last.code,'LAST_SUPER_ADMIN');
+ assert.equal((await request('manager','/admin/console/admins/manager/roles',{action:'revoke',roleId:'SUPER_ADMIN',reason:'x'},404)).code,'NOT_FOUND');
+ assert.equal((await request('manager','/admin/console/admins/ops-manager/roles',{action:'revoke',roleId:'SUPER_ADMIN',reason:'자기 회수'},403)).code,'SELF_CHANGE');
+ // Restore the original layout for the audit checks below.
+ await request('manager','/admin/console/admins/operator/roles',{action:'grant',roleId:'SUPER_ADMIN',reason:'원복'});
+ await request('ops','/admin/console/admins/ops-manager/roles',{action:'revoke',roleId:'SUPER_ADMIN',reason:'원복'});
+ await db.query("DELETE FROM admin_role_assignments WHERE role_id='TEST_SECURITY'");
+ // Audit log: filter, paginate, and export with formula cells neutralised.
+ await request('ops','/admin/console/stamps/adjust',{accountId:'rookie',amount:1,reason:'=HYPERLINK("http://x")',idempotencyKey:'audit-csv-001'});
+ const grants=await request('analyst','/admin/console/audit?action=admin.role.');
+ assert(grants.rows.length>=5&&grants.rows.every(r=>r.action.startsWith('admin.role.')));
+ assert.equal((await request('analyst','/admin/console/audit?actor=operator&action=stamp.adjust')).rows.length,1);
+ await request('analyst','/admin/console/audit/export?from=2020-01-01T00:00:00Z',undefined,403);
+ await request('ops','/admin/console/audit/export',undefined,422);
+ const file=await request('ops','/admin/console/audit/export?from=2020-01-01T00:00:00Z&action=stamp.adjust');
+ assert(file.csv.includes(`"'=HYPERLINK(""http://x"")"`));
+ assert(!/\n"=/.test(file.csv));
+ assert((await request('ops','/admin/console/audit?action=audit.export')).rows.length===1);
+ for(let i=0;i<105;i++)await db.query("INSERT INTO audit_events(id,actor_id,action,target,reason) VALUES(gen_random_uuid(),'operator','test.page',$1,'페이지')",[String(i)]);
+ const page1=await request('analyst','/admin/console/audit?action=test.page');
+ assert.equal(page1.rows.length,100);
+ const page2=await request('analyst','/admin/console/audit?action=test.page&before='+encodeURIComponent(page1.next));
+ assert.equal(page2.rows.length,5);
+ assert.equal(new Set([...page1.rows,...page2.rows].map(r=>r.id)).size,105);
+});
