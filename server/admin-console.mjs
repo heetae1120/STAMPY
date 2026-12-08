@@ -2,6 +2,9 @@ import { PERMISSIONS, requirePermission } from './admin-permissions.mjs';
 import { dashboard } from './admin-dashboard.mjs';
 import { assignees, inbox, updateWorkItem } from './admin-inbox.mjs';
 import { requireThat } from './validation.mjs';
+import { adjustStock, adminRewards, cancelOwnRedemption, catalog, decideRedemption, myRedemptions, redeem, saveRewardItem, stockHistory } from './rewards.mjs';
+import { addSupportNote, adjustBalance, disputeDetail, disputeEvent, disputes, openDispute, stampAccounts, stampLedger, supportDetail, supportList } from './admin-operations.mjs';
+import './admin-extensions.mjs';
 
 // Phase 06 admin console API. Each route declares the permission the HTTP guard checks before it runs;
 // handlers check any narrower permission themselves.
@@ -21,4 +24,31 @@ export function registerAdminConsoleRoutes(route) {
   admin('GET', /^\/admin\/console\/inbox\/assignees$/, 'inbox.read', ({ tx, actor, query }) => assignees(tx, actor, query));
   admin('PATCH', /^\/admin\/console\/inbox\/([a-z_]+)\/([^/]+)$/, 'inbox.assign',
     ({ tx, actor, m, b, now }) => updateWorkItem(tx, actor, m[1], decodeURIComponent(m[2]), b, now));
+
+  // Reviewer reward endpoints (Phase 05 core used by the console).
+  route('GET', /^\/reviewer\/rewards$/, ({ tx, actor }) => catalog(tx, actor));
+  route('POST', /^\/reviewer\/rewards\/([a-z0-9-]+)\/redeem$/, ({ tx, actor, m, b }) => redeem(tx, actor, m[1], b));
+  route('GET', /^\/reviewer\/redemptions$/, ({ tx, actor }) => myRedemptions(tx, actor));
+  route('POST', /^\/reviewer\/redemptions\/([^/]+)\/cancel$/, ({ tx, actor, m }) => cancelOwnRedemption(tx, actor, m[1]));
+  // Stamps
+  admin('GET', /^\/admin\/console\/stamps$/, 'stamp.read', ({ tx, actor, query }) => stampAccounts(tx, actor, query));
+  admin('GET', /^\/admin\/console\/stamps\/([a-z0-9-]+)$/, 'stamp.read', ({ tx, actor, m }) => stampLedger(tx, actor, m[1]));
+  admin('POST', /^\/admin\/console\/stamps\/adjust$/, 'stamp.adjust', ({ tx, actor, b }) => adjustBalance(tx, actor, b));
+  // Rewards
+  admin('GET', /^\/admin\/console\/rewards$/, 'reward.read', ({ tx, actor, query }) => adminRewards(tx, actor, query));
+  admin('POST', /^\/admin\/console\/rewards$/, 'reward.manage', ({ tx, actor, b }) => saveRewardItem(tx, actor, b));
+  admin('PATCH', /^\/admin\/console\/rewards\/([a-z0-9-]+)$/, 'reward.manage', ({ tx, actor, m, b }) => saveRewardItem(tx, actor, b, m[1]));
+  admin('GET', /^\/admin\/console\/rewards\/([a-z0-9-]+)\/stock$/, 'reward.read', ({ tx, actor, m }) => stockHistory(tx, actor, m[1]));
+  admin('POST', /^\/admin\/console\/rewards\/([a-z0-9-]+)\/stock$/, 'reward.inventory', ({ tx, actor, m, b }) => adjustStock(tx, actor, m[1], b));
+  admin('POST', /^\/admin\/console\/redemptions\/([^/]+)\/(fulfilled|rejected)$/, 'reward.fulfill',
+    ({ tx, actor, m, b }) => decideRedemption(tx, actor, m[1], m[2], b));
+  // Support and disputes
+  admin('GET', /^\/admin\/console\/support$/, 'support.read', ({ tx, actor, query }) => supportList(tx, actor, query));
+  admin('GET', /^\/admin\/console\/support\/(reviewer_case|business_inquiry)\/([^/]+)$/, 'support.read', ({ tx, actor, m }) => supportDetail(tx, actor, m[1], m[2]));
+  admin('POST', /^\/admin\/console\/support\/(reviewer_case|business_inquiry)\/([^/]+)\/notes$/, 'support.reply',
+    ({ tx, actor, m, b }) => addSupportNote(tx, actor, m[1], m[2], b));
+  admin('GET', /^\/admin\/console\/disputes$/, 'dispute.read', ({ tx, actor, query }) => disputes(tx, actor, query));
+  admin('POST', /^\/admin\/console\/disputes$/, 'dispute.manage', ({ tx, actor, b }) => openDispute(tx, actor, b));
+  admin('GET', /^\/admin\/console\/disputes\/([^/]+)$/, 'dispute.read', ({ tx, actor, m }) => disputeDetail(tx, actor, m[1]));
+  admin('POST', /^\/admin\/console\/disputes\/([^/]+)\/events$/, 'dispute.manage', ({ tx, actor, m, b }) => disputeEvent(tx, actor, m[1], b));
 }

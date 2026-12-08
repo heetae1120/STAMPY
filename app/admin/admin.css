@@ -42,9 +42,11 @@
 .ac-form .ac-fields { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,220px),1fr)); gap: 12px; width: 100%; }
 .ac-form label { display: grid; gap: 4px; min-width: 0; font-size: 14px; font-weight: 600; }
 .ac-form input:not([type=checkbox]), .ac-form select, .ac-form textarea { width: 100%; min-height: 40px; box-sizing: border-box; padding: 8px 12px; border: 1px solid var(--line-strong); border-radius: var(--r-sm); background: var(--ivory); color: var(--ink); font: inherit; font-size: 14px; }
+.ac-form > label { width: 100%; }
 .ac-form .ac-check { display: flex; align-items: center; gap: 8px; min-height: 40px; font-weight: 500; }
 .ac-filters { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; }
 .ac-split { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 16px; align-items: start; }
+.ac-split > div { display: grid; gap: 16px; align-content: start; min-width: 0; }
 .ac-note { margin: 0; color: var(--ink-2); font-size: 13px; }
 .ac-filters label { display: grid; gap: 4px; font-size: 14px; font-weight: 600; }
 .ac-filters select, .ac-filters input { min-height: 40px; padding: 0 12px; border: 1px solid var(--line-strong); border-radius: var(--r-sm); background: var(--ivory); color: var(--ink); font: inherit; font-size: 14px; }

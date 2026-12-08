@@ -181,3 +181,86 @@ test('06-B campaign and review decisions from the inbox reuse the existing award
  const pending=(await request('campaign','/admin/console/inbox?kind=campaign_review')).items[0];
  await request('campaign','/manage/campaigns/'+c.id+'/state',{state:'changes',version:pending.record_version,reason:'대표 이미지 보완'});
 });
+
+test('06-C stamp ledger, reward inventory and redemption, support notes and disputes',async t=>{
+ const ctx=await start(t);
+ const {request,login,db}=ctx;
+ await login({ops:'operator',reward:'reward-admin',analyst:'analyst',support:'support-admin',content:'content-admin',rookie:'rookie',two:'active'});
+ const sum=async sql=>(await db.query(sql)).rows[0].n;
+ const item={id:'cafe-voucher',name:'개발용 음료 교환권',description:'가상 상품',cost:4,perAccountLimit:null,active:false};
+ await request('analyst','/admin/console/rewards',item,403);
+ await request('content','/admin/console/rewards',undefined,403);
+ let saved=await request('reward','/admin/console/rewards',item);
+ await request('reward','/admin/console/rewards',item,409);
+ assert.equal((await request('analyst','/admin/console/rewards')).items[0].stock,0);
+ // Inventory changes are idempotent movements; stock can never go negative.
+ assert.equal((await request('reward','/admin/console/rewards/cafe-voucher/stock',{delta:2,reason:'입고',idempotencyKey:'stock-in-0001'})).stock,2);
+ assert.equal((await request('reward','/admin/console/rewards/cafe-voucher/stock',{delta:2,reason:'입고',idempotencyKey:'stock-in-0001'})).replayed,true);
+ await request('reward','/admin/console/rewards/cafe-voucher/stock',{delta:5,reason:'입고',idempotencyKey:'stock-in-0001'},409);
+ await request('reward','/admin/console/rewards/cafe-voucher/stock',{delta:-3,reason:'폐기',idempotencyKey:'stock-out-001'},409);
+ await request('analyst','/admin/console/rewards/cafe-voucher/stock',{delta:1,reason:'권한 없음',idempotencyKey:'stock-no-0001'},403);
+ // Balance adjustments write ledger rows once per key.
+ const adjust={accountId:'rookie',amount:10,reason:'개발 시나리오 지급',idempotencyKey:'adjust-rookie-01'};
+ assert.equal((await request('reward','/admin/console/stamps/adjust',adjust)).balance,10);
+ assert.equal((await request('reward','/admin/console/stamps/adjust',adjust)).replayed,true);
+ await request('reward','/admin/console/stamps/adjust',{...adjust,amount:11},409);
+ await request('reward','/admin/console/stamps/adjust',{...adjust,amount:-50,idempotencyKey:'adjust-rookie-02'},409);
+ await request('analyst','/admin/console/stamps/adjust',{...adjust,idempotencyKey:'adjust-rookie-03'},403);
+ assert.equal(await sum("SELECT count(*)::int AS n FROM stamp_ledger WHERE account_id='rookie'"),1);
+ // Inactive items cannot be redeemed.
+ await request('rookie','/reviewer/rewards/cafe-voucher/redeem',{idempotencyKey:'redeem-key-0001'},404);
+ saved=await request('reward','/admin/console/rewards/cafe-voucher',{...item,active:true,version:saved.version},200,'PATCH');
+ assert.equal((await request('rookie','/reviewer/rewards')).items.length,1);
+ const first=await request('rookie','/reviewer/rewards/cafe-voucher/redeem',{idempotencyKey:'redeem-key-0001',expectedCost:4});
+ const again=await request('rookie','/reviewer/rewards/cafe-voucher/redeem',{idempotencyKey:'redeem-key-0001',expectedCost:4});
+ assert.equal(again.id,first.id);
+ const second=await request('rookie','/reviewer/rewards/cafe-voucher/redeem',{idempotencyKey:'redeem-key-0002'});
+ await request('rookie','/reviewer/rewards/cafe-voucher/redeem',{idempotencyKey:'redeem-key-0003'},409);
+ await request('two','/reviewer/rewards/cafe-voucher/redeem',{idempotencyKey:'redeem-key-0004'},409);
+ assert.equal((await request('rookie','/reviewer/rewards')).balance,2);
+ assert((await request('reward','/admin/console/inbox?kind=reward_redemption')).items.length===2);
+ // Price changes never touch existing redemptions.
+ await request('reward','/admin/console/rewards/cafe-voucher',{...item,active:true,cost:9,version:saved.version},200,'PATCH');
+ await request('rookie','/reviewer/rewards/cafe-voucher/redeem',{idempotencyKey:'redeem-key-0005',expectedCost:4},409);
+ assert.deepEqual((await request('rookie','/reviewer/redemptions')).map(r=>r.cost),[4,4]);
+ // Cancelling refunds once and releases stock; fulfilled redemptions are final.
+ await request('two','/reviewer/redemptions/'+first.id+'/cancel',{},404);
+ assert.equal((await request('rookie','/reviewer/redemptions/'+first.id+'/cancel',{})).status,'cancelled');
+ await request('rookie','/reviewer/redemptions/'+first.id+'/cancel',{});
+ await request('analyst','/admin/console/redemptions/'+second.id+'/fulfilled',{reason:''},403);
+ await request('reward','/admin/console/redemptions/'+second.id+'/fulfilled',{reason:'교환권 발송 확인'});
+ await request('reward','/admin/console/redemptions/'+second.id+'/rejected',{reason:'반려 시도'},409);
+ await request('reward','/admin/console/redemptions/'+first.id+'/rejected',{reason:'이미 취소'},409);
+ assert.equal((await request('rookie','/reviewer/rewards')).balance,6);
+ assert.equal(await sum("SELECT count(*)::int AS n FROM stamp_ledger WHERE account_id='rookie' AND amount=4"),1);
+ assert.equal(await sum("SELECT stock AS n FROM reward_items WHERE id='cafe-voucher'"),
+   await sum("SELECT sum(delta)::int AS n FROM reward_stock_movements WHERE item_id='cafe-voucher'"));
+ const ledger=await request('analyst','/admin/console/stamps/rookie');
+ assert.equal(ledger.balance,6);
+ assert.deepEqual(ledger.entries.map(e=>e.source).sort(),['adjustment','redemption','redemption','refund']);
+ const dash=await request('reward','/admin/console/dashboard?period=7d');
+ assert.equal(dash.sections.rewards.fulfilled_in_period,1);
+ assert.equal(dash.sections.rewards.cancelled_in_period,1);
+ // Support: internal notes are never shown to the requester.
+ const ticket=await request('rookie','/reviewer/support',{kind:'stamps',subject:'스탬프 문의',message:'적립 확인 부탁드려요'});
+ await request('analyst','/admin/console/support',undefined,403);
+ await request('support','/admin/console/support/reviewer_case/'+ticket.id+'/notes',{message:'원장 확인 결과 정상 적립'});
+ const detail=await request('support','/admin/console/support/reviewer_case/'+ticket.id);
+ assert.equal(detail.notes[0].message,'원장 확인 결과 정상 적립');
+ assert(!JSON.stringify(await request('rookie','/reviewer/support')).includes('원장 확인 결과'));
+ assert((await request('support','/admin/console/support')).some(s=>s.id===ticket.id&&s.notes===1));
+ // Disputes record an investigation only; closing needs dispute.resolve and does not touch other records.
+ const dispute=await request('support','/admin/console/disputes',{kind:'reward',summary:'교환권 미수령 주장',reviewerCaseId:ticket.id,idempotencyKey:'dispute-key-01'});
+ assert.equal((await request('support','/admin/console/disputes',{kind:'reward',summary:'중복',idempotencyKey:'dispute-key-01'})).id,dispute.id);
+ let d=await request('support','/admin/console/disputes/'+dispute.id+'/events',{type:'state',state:'investigating',message:'발송 기록 확인 시작',version:1});
+ await request('support','/admin/console/disputes/'+dispute.id+'/events',{type:'state',state:'resolved',message:'발송 기록 확인 후 재발송 안내',version:d.version},403);
+ await request('ops','/admin/console/disputes/'+dispute.id+'/events',{type:'state',state:'resolved',message:'짧음',version:d.version},422);
+ d=await request('ops','/admin/console/disputes/'+dispute.id+'/events',{type:'state',state:'resolved',message:'발송 기록 확인 후 재발송 안내 완료',version:d.version});
+ assert.equal(d.state,'resolved');
+ await request('ops','/admin/console/disputes/'+dispute.id+'/events',{type:'note',message:'추가',version:d.version},409);
+ assert.equal((await request('support','/admin/console/disputes/'+dispute.id)).events.length,3);
+ assert.equal((await request('rookie','/reviewer/rewards')).balance,6);
+ assert.equal(await sum("SELECT count(*)::int AS n FROM reviewer_profiles WHERE activity_restricted"),0);
+ await assert.rejects(db.query('DELETE FROM reward_stock_movements'),/append-only/);
+ await assert.rejects(db.query('UPDATE support_notes SET message=$1',['변조']),/append-only/);
+});

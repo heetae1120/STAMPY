@@ -1,17 +1,23 @@
 import { type FormEvent, type ReactNode, useState } from 'react';
 import { LocalError } from '../phase02/model';
+import { newKey } from './model';
 
 // Console form: buttons are secondary by default so a screen keeps at most one primary action (DESIGN.md).
-export function ConsoleForm({children,button,run,onDone,primary=false,confirm}:{
- children?:ReactNode;button:string;run:(f:FormData)=>Promise<unknown>;onDone?:()=>void;primary?:boolean;confirm?:string;
+// With `idempotent`, the form sends the same `key` on every retry and only takes a new one after success,
+// so a double click or a retried request cannot apply the change twice.
+export function ConsoleForm({children,button,run,onDone,primary=false,confirm,idempotent=false}:{
+ children?:ReactNode;button:string;run:(f:FormData)=>Promise<unknown>;onDone?:()=>void;primary?:boolean;confirm?:string;idempotent?:boolean;
 }){
  const [pending,setPending]=useState(false),[status,setStatus]=useState(''),[error,setError]=useState('');
+ const [key,setKey]=useState(newKey);
  async function submit(e:FormEvent<HTMLFormElement>){
   e.preventDefault();
   if(pending)return;
   if(confirm&&!window.confirm(confirm))return;
   setPending(true);setStatus('');setError('');
-  try{await run(new FormData(e.currentTarget));setStatus('처리했어요.');onDone?.();}
+  const data=new FormData(e.currentTarget);
+  if(idempotent)data.set('key',key);
+  try{await run(data);setStatus('처리했어요.');if(idempotent)setKey(newKey());onDone?.();}
   catch(err){setError(err instanceof LocalError?err.message+(Object.keys(err.fields).length?' ('+Object.keys(err.fields).join(', ')+')':''):'요청에 실패했어요. 개발 서버 상태를 확인해 주세요.');}
   finally{setPending(false);}
  }

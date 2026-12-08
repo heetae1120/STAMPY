@@ -4,7 +4,7 @@
 
 ## 현재 단계
 
-06-B 완료 · 다음 06-C(스탬프·리워드·고객지원·분쟁)
+06-C 완료 · 다음 06-D(CMS·운영 설정)
 
 ## 인수인계 분석 (작업 시작 시점, main `7ce5a9b`)
 
@@ -49,9 +49,18 @@ Phase 05 의존성 처리 원칙: 06-C에서 리워드 상품·재고·교환·�
 - 작업함에서 캠페인 검토(승인·보완 요청)와 리뷰 검수(승인·보완·반려)를 바로 처리. 기존 `/manage/campaigns/:id/state`, `/admin/reviews/:id/decision` API를 그대로 호출해 스탬프·스티커 지급은 기존 경로에서 리뷰당 한 번만 일어남. 평점·긍정 표현은 검수 기준이 아니라고 화면에 표시
 - `app/admin/Inbox.tsx`, `app/admin/ui.tsx`(보조 버튼 기본 폼, 열 때만 불러오는 상세)
 
+### 06-C
+- `server/migrations/006_rewards_support.sql`: `stamp_adjustments`(멱등 키), `reward_items`, `reward_redemptions`, `reward_stock_movements`, `support_notes`, `disputes`, `dispute_events`. 보정·재고 이동·내부 메모·분쟁 기록은 수정·삭제 불가 트리거
+- `server/rewards.mjs` (Phase 05 핵심 의존성): 리뷰어 교환은 지갑 잠금 → 멱등 키 재전송 확인 → 상품 잠금 → 한도·재고·잔액 확인 → 원장 차감 행 + 재고 이동 행을 한 트랜잭션에 기록. 취소·반려는 환급 원장 행 한 번과 재고 복원. 지급 완료는 되돌릴 수 없음. 가격 변경은 기존 교환에 영향 없음(신청 시 가격 저장)
+- `server/admin-operations.mjs`: 스탬프 원장 조회(출처 구분), 멱등 보정(±1000, 잔액 음수 불가, 리뷰어 알림), 문의 통합 목록·상세·내부 메모, 분쟁 접수·조사·종결. 분쟁 종결은 `dispute.resolve` 권한과 10자 이상 결과 기록이 필요하고, 제재·스탬프 회수·리뷰 결정은 하지 않음
+- `server/admin-extensions.mjs`: 작업함에 리워드 교환·분쟁, 대시보드에 리워드·분쟁 집계 추가
+- 리뷰어 API: `GET /reviewer/rewards`, `POST /reviewer/rewards/:id/redeem`, `GET /reviewer/redemptions`, `POST /reviewer/redemptions/:id/cancel`
+- 화면: `app/admin/Rewards.tsx`(교환 처리, 상품·재고, 원장·보정), `app/admin/Support.tsx`(문의 답변·내부 메모, 분쟁)
+- 개발용 예시 리워드 1개(`dev-sample-voucher`)를 `seedDevelopmentRewards`로 개발 서버에만 추가. 재고도 이동 기록으로 입고
+
 ## 남은 작업
 
-06-C ~ 06-F (위 계획)
+06-D ~ 06-F (위 계획). 리뷰어 화면의 리워드샵·교환 내역은 아직 공개 데모 경로를 씁니다(API는 준비됨, 화면 연결은 Phase 07 후보).
 
 ## 설계 결정
 
@@ -65,7 +74,7 @@ Phase 05 의존성 처리 원칙: 06-C에서 리워드 상품·재고·교환·�
 
 | 명령 | 결과 |
 | --- | --- |
-| `npm run test:phase06` | 3/3 통과 (06-A, 06-B 작업함, 06-B 결정) |
+| `npm run test:phase06` | 4/4 통과 (06-A, 06-B 작업함, 06-B 결정, 06-C) |
 | `npm run test:phase02`, `test:phase03`, `test:phase04` | 통과 |
 | `npm run test:business-browser`, `test:reviewer-browser` | 통과 (`STAMPY_CHROME`=no-sandbox Chromium 래퍼) |
 | `npm run typecheck` | 통과 |
@@ -78,4 +87,4 @@ Phase 05 의존성 처리 원칙: 06-C에서 리워드 상품·재고·교환·�
 
 ## 다음 작업
 
-06-C 스탬프·리워드·고객지원·분쟁
+06-D CMS·운영 설정

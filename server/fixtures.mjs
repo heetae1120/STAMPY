@@ -60,3 +60,17 @@ export async function seedDevelopmentCampaigns(db) {
     await move(historical,'completed',at(-4));
   });
 }
+
+// Development-only example reward so the console's reward screens have something to show. Stock is added
+// through a recorded movement, like any real inventory change.
+export async function seedDevelopmentRewards(db) {
+  await db.transaction(async tx=>{
+    const created=await tx.query(`INSERT INTO reward_items(id,name,description,cost,per_account_limit,active,created_by)
+      VALUES('dev-sample-voucher','개발용 예시 교환권','개발 환경 확인용 가상 상품이에요. 실제로 지급되지 않아요.',3,2,true,'operator')
+      ON CONFLICT(id) DO NOTHING RETURNING id`);
+    if(!created.rows.length)return;
+    await tx.query("UPDATE reward_items SET stock=5 WHERE id='dev-sample-voucher'");
+    await tx.query(`INSERT INTO reward_stock_movements(item_id,delta,kind,reason,actor_id)
+      VALUES('dev-sample-voucher',5,'adjustment','개발용 예시 입고','operator')`);
+  });
+}
