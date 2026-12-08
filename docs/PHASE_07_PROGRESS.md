@@ -4,7 +4,7 @@
 
 ## 현재 단계
 
-07-D 완료 → 07-E 진행 중
+07-E 완료 → 07-F 진행 중
 
 | 단계 | 상태 |
 | --- | --- |
@@ -12,8 +12,8 @@
 | 07-B 공통 KPI 엔진·기간·비교 | 구현 및 검증 완료 |
 | 07-C 사업자 캠페인 분석 | 구현 및 검증 완료 |
 | 07-D 리뷰어 개인 분석 | 구현 및 검증 완료 |
-| 07-E 관리자 분석 센터·비용 | 진행 중 |
-| 07-F PDF/CSV 리포트·재진행 추천 | 미착수 |
+| 07-E 관리자 분석 센터·비용 | 구현 및 검증 완료 |
+| 07-F PDF/CSV 리포트·재진행 추천 | 진행 중 |
 | 07-G 접근·성능·통합 테스트, 문서 | 미착수 |
 
 ## 07-A Phase 05 점검 결과
@@ -77,6 +77,14 @@ Phase 05(리워드샵) 보고서·`AGENTS.md`는 저장소에 없다. 리워드 
 - `server/analytics/kpi.mjs`: `applicationRows({reviewer})`, 선정율·체험 완료율·리뷰 제출율을 리뷰어 본인에게 공개
 - `app/reviewer/Analytics.tsx` (신규), `app/reviewer/Workspace.tsx`(/my/stats에 연결)
 
+## 07-E 변경 파일
+
+- `server/analytics/admin.mjs` (신규): 10개 영역, 내보내기, 운영 비용·월 예산, 작업함 `data_quality` 원천
+- `server/admin-console.mjs`: 분석 라우트 등록(Phase 06 전수 권한 점검 대상)
+- `app/admin/Analytics.tsx` (신규), `app/admin/model.ts`(SECTIONS), `app/admin/pages.tsx`
+- `tests/admin-browser.test.mjs`: 최고 관리자 메뉴 기대값에 `/admin/analytics` 추가
+- 문서: `ADMIN_ANALYTICS.md`, `REWARD_COST_ANALYTICS.md`, `DATA_QUALITY_POLICY.md`
+
 ## 설계 결정
 
 - 새 권한 5개는 기존 역할에 마이그레이션으로 부여: SUPER_ADMIN 전부, OPERATIONS_MANAGER·ANALYST는 분석·내보내기·보고서 이력, CAMPAIGN_MANAGER는 분석 보기, REWARD_MANAGER는 분석 보기와 비용 보기·등록.
@@ -92,7 +100,9 @@ Phase 05(리워드샵) 보고서·`AGENTS.md`는 저장소에 없다. 리워드 
 | `npm run test:phase02`, `test:phase03` | 통과 |
 | `npm run test:phase04` | 2/2 통과 (009 마이그레이션 적용 포함) |
 | `npm run test:phase06` | 8/8 통과 |
-| `npm run test:phase07` | 7/7 통과 (07-A 2, 07-B 3, 07-C 1, 07-D 1) |
+| `npm run test:phase07` | 9/9 통과 (07-A 2, 07-B 3, 07-C 1, 07-D 1, 07-E 2) |
+| `npm run test:phase06` | 8/8 통과 (07-E 라우트 포함 전수 점검) |
+| `npm run test:admin-browser` | 1/1 통과 (분석 센터 포함) |
 | `npm run test:reviewer-browser` | 1/1 통과 (07-D 이후 회귀) |
 | `npm run test:business-browser` | 1/1 통과 (07-C 이후 회귀) |
 
@@ -102,4 +112,4 @@ Phase 05(리워드샵) 보고서·`AGENTS.md`는 저장소에 없다. 리워드 
 
 ## 다음
 
-07-E: 관리자 분석 센터(`/admin/console/analytics`), 내부 비용·예산, 정합성 점검 화면.
+07-F: 리포트 스냅샷, 실제 PDF(헤드리스 Chromium), 다운로드 이력, 재진행 추천, 캠페인 복제 연결.

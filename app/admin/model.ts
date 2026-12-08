@@ -14,6 +14,7 @@ export interface ConsoleSection {path:string;label:string;group:string;any:strin
 export const SECTIONS:ConsoleSection[]=[
  {path:'/admin',label:'대시보드',group:'운영',any:['dashboard.read']},
  {path:'/admin/inbox',label:'작업함',group:'운영',any:['inbox.read']},
+ {path:'/admin/analytics',label:'분석 센터',group:'운영',any:['analytics.read']},
  {path:'/admin/campaigns',label:'캠페인 운영',group:'캠페인',any:['campaign.read']},
  {path:'/admin/reviewers',label:'리뷰어 운영',group:'캠페인',any:['reviewer.read']},
  {path:'/admin/business',label:'사업자 운영',group:'캠페인',any:['business.read','support.read']},

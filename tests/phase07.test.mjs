@@ -326,3 +326,103 @@ test('07-D reviewer analytics: own records only, stamp sources, monthly report a
   assert.equal((await request('rookie', '/reviewer/analytics/export?type=activity')).rows, 12);
   assert.equal((await raw('rookie', '/reviewer/analytics/export?type=all')).status, 422);
 });
+
+test('07-E admin analytics center: sections, cost permissions, budgets and quality', async t => {
+  const ctx = await start(t);
+  const { db, request, raw, login, at, clock } = ctx;
+  await login({ ops: 'operator', analyst: 'analyst', reward: 'reward-admin', campaign: 'campaign-admin', content: 'content-admin',
+    rookie: 'rookie', active: 'active', excellent: 'excellent', owner: 'active-business' });
+  const { campaign } = await standardCampaign(ctx);
+  clock.now = new Date(at(40));
+  await request('reward', '/admin/console/rewards', { id: 'mug', name: '머그', description: '', cost: 2, perAccountLimit: null, active: true, unitCost: 3000, reason: '등록' });
+  await request('reward', '/admin/console/rewards/mug/stock', { delta: 3, reason: '입고', idempotencyKey: 'mug-stock-001' });
+  await request('rookie', '/reviewer/rewards/mug/redeem', { idempotencyKey: 'mug-redeem-01' });
+
+  // Access: content-admin has no analytics.read; analyst has no cost.read.
+  assert.equal((await raw('content', '/admin/console/analytics')).status, 403);
+  assert.equal((await raw('owner', '/admin/console/analytics')).status, 403);
+  assert.equal((await raw('analyst', '/admin/console/analytics?section=costs')).status, 403);
+  assert.equal((await raw('analyst', '/admin/console/analytics?section=nope')).status, 422);
+
+  const get = (who, section, extra = '') => request(who, '/admin/console/analytics?period=all&section=' + section + extra);
+  const g = (await get('analyst', 'growth')).growth;
+  assert.deepEqual(g.current, { published: 1, applications: 3, activeReviewers: 3, activeOrganizations: 1 });
+  const r = (await get('analyst', 'retention')).retention;
+  assert.equal(r.cohorts.reduce((s, c) => s + c.size, 0), 3);
+  assert(r.cohorts.every(c => c.after.every(a => a === null || a.returned === 0)));
+  const b = (await get('analyst', 'business')).business;
+  assert.equal(b.organizations[0].campaigns, 1);
+  assert.equal(b.rerun, 0);
+  const seg = (await get('analyst', 'segments')).segments;
+  assert.equal(seg.byCategory[0].name, 'cafe');
+  assert.equal(seg.byCategory[0].rates.mission_completion, 50);
+  assert.equal(seg.byRegion[0].name, '서울');
+  const c = (await get('analyst', 'content')).content;
+  assert.deepEqual([c.approvedReviews, c.approvedUrls, c.firstPassRate, c.averageRevisions], [1, 2, 0, 2]);
+  assert.deepEqual(c.decisions, { approved: 1, changes: 1, rejected: 0 });
+
+  const sa = (await get('analyst', 'stamps')).stamps;
+  assert.equal(sa.all.earn, 3);
+  assert.equal(sa.all.spend, -2);
+  assert.equal(sa.outstanding, 1);
+  assert.equal('potentialCost' in sa, false, 'analyst sees no internal cost');
+  const so = (await get('ops', 'stamps')).stamps;
+  assert.equal(so.potentialCost.perStamp, 1500);
+  assert.equal(so.potentialCost.estimate, 1500);
+  const ra = (await get('analyst', 'rewards')).rewards;
+  assert.equal('unitCost' in ra.items[0], false);
+  assert.equal((await get('reward', 'rewards')).rewards.items[0].unitCost, 3000);
+
+  // Costs and budgets: cost.manage only, append-only, versioned.
+  const month = new Date(clock.now).toISOString().slice(0, 7);
+  await request('analyst', '/admin/console/costs', { month, category: 'shipping', payer: 'stampy', basis: 'actual', amount: 5000, idempotencyKey: 'opcost-0001' }, 403);
+  const cost = { month, category: 'packaging', payer: 'stampy', basis: 'estimated', amount: 2000, memo: '포장재', idempotencyKey: 'opcost-0002' };
+  await request('reward', '/admin/console/costs', cost);
+  assert.equal((await request('reward', '/admin/console/costs', cost)).replayed, true);
+  await request('reward', '/admin/console/costs', { ...cost, amount: 1 }, 409);
+  await request('reward', '/admin/console/costs', { ...cost, month: '2026-13', idempotencyKey: 'opcost-0003' }, 422);
+  await request('reward', '/admin/console/budgets/' + month, { amount: 10000, reason: '월 예산', version: 0 }, 200, 'PATCH');
+  await request('reward', '/admin/console/budgets/' + month, { amount: 12000, reason: '증액', version: 0 }, 409, 'PATCH');
+  await request('reward', '/admin/console/budgets/' + month, { amount: 12000, reason: '증액', version: 1 }, 200, 'PATCH');
+  assert.equal((await db.query('SELECT count(*)::int AS n FROM reward_budget_versions')).rows[0].n, 2);
+  const costs = (await get('reward', 'costs')).costs;
+  const now = costs.monthly.find(m => m.month === month);
+  assert.deepEqual([now.budget, now.redemptionCost, now.operational.stampy, now.unattributed, now.actual], [12000, 3000, 2000, 2000, 5000]);
+  assert.equal(now.usage, 5000 / 12000 * 100);
+  await assert.rejects(db.query('DELETE FROM operational_cost_records'));
+
+  const ops = (await get('analyst', 'operations')).operations;
+  // Submissions use the app clock and decisions the DB clock; the test clock runs ahead, so out-of-order pairs are
+  // excluded from the average instead of producing negative hours.
+  assert.equal(ops.moderation.waiting, 0);
+  assert(ops.moderation.averageHours === null || ops.moderation.averageHours >= 0);
+  assert.equal(ops.redemptions.waiting, 1);
+  const q = (await get('analyst', 'quality')).quality;
+  for (const check of q.checks) if (check.severity === 'error') assert.equal(check.count, 0, check.id);
+
+  // No reviewer identity in any section.
+  for (const section of ['growth', 'retention', 'business', 'segments', 'content', 'stamps', 'rewards', 'operations']) {
+    const body = JSON.stringify(await get('ops', section));
+    for (const leak of ['"rookie"', '"excellent"', 'channel_url', 'blog.example.test/rookie']) assert(!body.includes(leak), section + ' leaks ' + leak);
+  }
+  // Exports: analytics.export holders only; campaign-admin has analytics.read but not export.
+  assert.equal((await raw('campaign', '/admin/console/analytics/export?section=growth&period=all')).status, 403);
+  const csv = await request('analyst', '/admin/console/analytics/export?section=segments&period=all');
+  assert(csv.csv.startsWith('﻿'));
+  assert.equal((await request('analyst', '/admin/console/analytics/export?section=rewards&period=all')).csv.includes('교환 원가'), false);
+  assert.equal((await db.query("SELECT count(*)::int AS n FROM analytics_export_events WHERE scope='admin'")).rows[0].n, 2);
+  assert.equal(campaign.organization_id, 'active-shop');
+});
+
+test('07-E data quality findings appear in the work inbox without being repaired', async t => {
+  const ctx = await start(t);
+  const { db, request, login } = ctx;
+  await login({ ops: 'operator', content: 'content-admin' });
+  assert.equal((await request('ops', '/admin/console/inbox?kind=data_quality')).items.length, 0);
+  await db.query("INSERT INTO reward_items(id,name,description,cost,active,stock) VALUES('drift-item','드리프트','',1,false,5)");
+  const items = (await request('ops', '/admin/console/inbox?kind=data_quality')).items;
+  assert.deepEqual(items.map(i => [i.target, i.detail]), [['stock_mismatch', '1건']]);
+  assert.equal((await db.query("SELECT stock FROM reward_items WHERE id='drift-item'")).rows[0].stock, 5);
+  // Without analytics.read the source is not visible at all.
+  assert.equal((await ctx.raw('content', '/admin/console/inbox?kind=data_quality')).data.items?.length ?? 0, 0);
+});
