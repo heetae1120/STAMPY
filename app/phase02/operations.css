@@ -18,7 +18,7 @@
 .p2-form label,.p2-filters label { min-width: 0; }
 .p2-form input:not([type=checkbox]):not([type=radio]),.p2-form select,.p2-form textarea,.p2-filters input,.p2-filters select {
  display: block; width: 100%; min-height: 44px; box-sizing: border-box; margin-top: var(--s-1); padding: 8px 12px;
- border: 1.5px solid var(--line-strong); border-radius: var(--r-sm); background: var(--ivory); color: var(--ink); font: inherit; font-size: var(--fs-16);
+ border: 1.5px solid var(--field-line); border-radius: var(--r-sm); background: var(--ivory); color: var(--ink); font: inherit; font-size: var(--fs-16);
  transition: border-color var(--dur-1);
 }
 .p2-form :is(input,select,textarea):focus,.p2-filters :is(input,select):focus { border-color: var(--grape); }

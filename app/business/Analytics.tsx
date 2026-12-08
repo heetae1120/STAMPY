@@ -5,6 +5,7 @@ import { ConsoleForm, Choice, Input } from '../admin/ui';
 import { Bars, ChannelTable, count, hours, MetricTiles, Notes, Panel, PeriodNote, rate, TrendCharts, won, channelName,
   type ChannelRow, type Comparison, type MetricDef, type Period, type Trends } from '../analytics/charts';
 import { DataState, saveCsv, useBusinessData } from './model';
+import { ScrollArea } from '../components/system';
 
 // Business campaign analytics. Data comes only from /business/analytics* on the development server; a failed
 // request shows the error and never falls back to demo numbers.
@@ -84,7 +85,7 @@ export function ReportFiles({campaignId,create,revision=0}:{campaignId?:string;c
      onClick={()=>run(c.label,async()=>{const r=await api<ReportFile>('/business/report-files',c.body);return r.title+'을(를) 만들었어요.';})}>{c.label}</button>)}</div>}>
    <p className="an-period">보고서는 만든 시각의 수치를 그대로 저장해요. 공개 링크는 없고, 같은 사업자 계정에서만 열 수 있어요.</p>
    {message&&<p role="status" className="an-period">{message}</p>}
-   <DataState state={state}>{d=>d.items.length?<div className="an-scroll"><table className="an-table"><caption>최근 보고서 {d.items.length}개 · 내려받기는 {d.limits.download.minutes}분에 {d.limits.download.count}번까지</caption>
+   <DataState state={state}>{d=>d.items.length?<ScrollArea className="an-scroll"><table className="an-table"><caption>최근 보고서 {d.items.length}개 · 내려받기는 {d.limits.download.minutes}분에 {d.limits.download.count}번까지</caption>
      <thead><tr><th scope="col">보고서</th><th scope="col">데이터 기준</th><th scope="col">내려받기</th></tr></thead>
      <tbody>{d.items.map(r=><tr key={r.id}><td>{r.title}<br/><small className="an-period">{r.kindLabel} · {r.metricVersion}</small></td>
        <td>{new Date(r.dataAsOf).toLocaleString('ko-KR',{timeZone:'Asia/Seoul'})}</td>
@@ -92,7 +93,7 @@ export function ReportFiles({campaignId,create,revision=0}:{campaignId?:string;c
          <button type="button" disabled={!!busy} onClick={()=>run(r.id+'pdf',async()=>{await download('/business/report-files/'+r.id+'/pdf');return 'PDF를 내려받았어요.';})}>
            {busy===r.id+'pdf'?'PDF 만드는 중…':'PDF'}</button>
          <button type="button" disabled={!!busy} onClick={()=>run(r.id+'csv',async()=>{await download('/business/report-files/'+r.id+'/csv');return 'CSV를 내려받았어요.';})}>CSV</button>
-       </div></td></tr>)}</tbody></table></div>:<p className="an-empty">아직 만든 보고서가 없어요.</p>}</DataState>
+       </div></td></tr>)}</tbody></table></ScrollArea>:<p className="an-empty">아직 만든 보고서가 없어요.</p>}</DataState>
  </Panel>;
 }
 function Durations({d}:{d:Durations}){
@@ -154,14 +155,14 @@ export function BusinessAnalytics({query}:{query:URLSearchParams}){
        <TrendCharts trends={d.trends}/></Panel>
      <Panel title="채널별"><ChannelTable rows={d.channels}/></Panel>
      <Panel title="캠페인별" actions={<button type="button" disabled={picked.length<2} onClick={()=>set({compare:picked.join(',')})}>선택한 캠페인 비교 ({picked.length}/5)</button>}>
-       {d.campaigns.length?<div className="an-scroll"><table className="an-table"><caption>비교할 캠페인을 2~5개 고르세요.</caption>
+       {d.campaigns.length?<ScrollArea className="an-scroll"><table className="an-table"><caption>비교할 캠페인을 2~5개 고르세요.</caption>
          <thead><tr><th scope="col">캠페인</th><th scope="col">비교</th><th scope="col">모집 시작</th><th scope="col">모집 충족률</th><th scope="col">체험 완료율</th>
            <th scope="col">리뷰 제출율</th><th scope="col">선정자 대비 승인 완료율</th><th scope="col">마감 준수율</th></tr></thead>
          <tbody>{d.campaigns.map(c=><tr key={c.id}><td><Link to={'/business/campaigns/'+c.id+'?tab=report'}>{c.title}</Link></td>
            <td><input type="checkbox" aria-label={c.title+' 비교에 추가'} checked={picked.includes(c.id)} disabled={!picked.includes(c.id)&&picked.length>=5}
              onChange={e=>setPicked(p=>e.target.checked?[...p,c.id]:p.filter(x=>x!==c.id))}/></td>
            <td>{date(c.recruit_start)}</td><td>{rate(c.rates.fill_rate)}</td><td>{rate(c.rates.experience_rate)}</td><td>{rate(c.rates.submission_rate)}</td>
-           <td>{rate(c.rates.mission_completion)}</td><td>{rate(c.rates.on_time_rate)}</td></tr>)}</tbody></table></div>:<p className="an-empty">캠페인이 없어요.</p>}
+           <td>{rate(c.rates.mission_completion)}</td><td>{rate(c.rates.on_time_rate)}</td></tr>)}</tbody></table></ScrollArea>:<p className="an-empty">캠페인이 없어요.</p>}
      </Panel>
      {compareIds&&<CompareView ids={compareIds}/>}
      <ReportFiles create={[{label:'이 기간 보고서 만들기',body:{kind:'period',period:params.get('period'),from:params.get('from'),to:params.get('to'),cohort:params.get('cohort')}},
@@ -173,14 +174,14 @@ export function BusinessAnalytics({query}:{query:URLSearchParams}){
 
 function CompareView({ids}:{ids:string}){
  const state=useBusinessData<{metrics:MetricDef[];campaigns:(CampaignRow&{durations:Durations})[];weighted:Rates;simple:Record<string,{value:number|null;campaigns:number}>}>('/business/analytics/compare?ids='+ids);
- return <Panel title="캠페인 비교"><DataState state={state}>{d=><div className="an-scroll"><table className="an-table">
+ return <Panel title="캠페인 비교"><DataState state={state}>{d=><ScrollArea className="an-scroll"><table className="an-table">
    <caption>같은 지표 기준으로 계산했어요. 캠페인마다 모집 인원과 유형이 다를 수 있어요.</caption>
    <thead><tr><th scope="col">지표</th>{d.campaigns.map(c=><th scope="col" key={c.id}>{c.title}</th>)}<th scope="col">가중 평균</th><th scope="col">단순 평균</th></tr></thead>
    <tbody>{d.metrics.map(m=><tr key={m.id}><th scope="row">{m.name}</th>{d.campaigns.map(c=><td key={c.id}>{rate(c.rates[m.id],m.unit)}</td>)}
      <td>{rate(d.weighted[m.id],m.unit)}</td><td>{rate(d.simple[m.id]?.value,m.unit)}</td></tr>)}
      <tr><th scope="row">승인 콘텐츠 URL</th>{d.campaigns.map(c=><td key={c.id}>{c.counts.approved_contents}</td>)}<td/><td/></tr>
      <tr><th scope="row">1차 제출 → 승인</th>{d.campaigns.map(c=><td key={c.id}>{hours(c.durations.submissionToApprovalHours)}</td>)}<td/><td/></tr>
-   </tbody></table></div>}</DataState></Panel>;
+   </tbody></table></ScrollArea>}</DataState></Panel>;
 }
 
 // Campaign detail analytics, shown in the campaign's "보고서" tab above the existing report.

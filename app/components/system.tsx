@@ -1,6 +1,6 @@
 // Phase 08 shared components. Markup only: every value shown here comes from the caller,
 // which must pass real server or demo-store data. Nothing in this file invents numbers.
-import type { ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link } from '../router';
 import { Mascot, type Pose } from '../art/Mascot';
 import { StampIcon, StickerIcon } from './ui';
@@ -97,4 +97,24 @@ export function StateView({ kind = 'empty', title, children, actions, pose, comp
       {actions && <div className="ui-state-actions">{actions}</div>}
     </div>
   );
+}
+
+/** Horizontal scroll box for wide tables. Only when it actually overflows does it become a
+ *  focusable, named region, so keyboard users can scroll it (WCAG 2.1.1) without extra tab stops. */
+export function ScrollArea({ className, label, children }: { className: string; label?: string; children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [scrolls, setScrolls] = useState(false);
+  const [name, setName] = useState(label);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    if (!label) setName(el.querySelector('caption')?.textContent?.trim() || '표');
+    const check = () => setScrolls(el.scrollWidth > el.clientWidth + 1);
+    check();
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(check);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [label]);
+  return <div ref={ref} className={className} {...(scrolls ? { tabIndex: 0, role: 'region', 'aria-label': name + ' (가로로 스크롤)' } : {})}>{children}</div>;
 }

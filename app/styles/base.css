@@ -35,6 +35,7 @@
   --r-lg: 22px;
   --line: #eadcc6;
   --line-strong: #d9c6a8;
+  --field-line: var(--ink-3); /* form field edges: 3.1:1+ on cream/ivory/white (WCAG 1.4.11) */
   --shadow: 0 1px 2px #4a3a420f, 0 10px 28px -18px #4a3a4240;
   --shadow-up: 0 2px 4px #4a3a4214, 0 18px 40px -22px #4a3a4259;
   --ease-pop: cubic-bezier(.3, 1.2, .5, 1);
@@ -164,7 +165,7 @@ h1, h2, h3, .h-display { font-family: var(--f-head); font-weight: 750; letter-sp
 .field > label, .field > .label { font-weight: 700; font-size: 14.5px; }
 .input, .select, .textarea {
   width: 100%; min-height: 48px; padding: 10px 14px; border-radius: 14px;
-  border: 1.5px solid var(--line-strong); background: #fff; font-size: 16px; transition: border-color .2s, box-shadow .2s;
+  border: 1.5px solid var(--field-line); background: var(--ivory); font-size: 16px; transition: border-color .2s, box-shadow .2s;
 }
 .textarea { min-height: 110px; resize: vertical; line-height: 1.6; }
 .input:focus, .select:focus, .textarea:focus { border-color: var(--grape); }

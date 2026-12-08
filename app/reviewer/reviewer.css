@@ -56,7 +56,7 @@
 .rv-list [data-event=revision] .rv-pill {background:var(--warn-l);border-color:var(--warn-bd);color:var(--warn-ink)}
 .rv-save button[aria-pressed=true] {background:var(--lav-l);border-color:var(--grape-bd);color:var(--grape-d)}
 .rv-workspace fieldset {border:1px solid var(--line);border-radius:var(--r);margin:var(--s-2) 0;padding:var(--s-3) var(--s-4);min-width:0}
-.rv-workspace :is(input:not([type=checkbox]):not([type=radio]),select,textarea) {max-width:100%;min-height:44px;padding:8px 12px;border:1.5px solid var(--line-strong);border-radius:var(--r-sm);background:var(--ivory);color:var(--ink);font:inherit;font-size:var(--fs-16)}
+.rv-workspace :is(input:not([type=checkbox]):not([type=radio]),select,textarea) {max-width:100%;min-height:44px;padding:8px 12px;border:1.5px solid var(--field-line);border-radius:var(--r-sm);background:var(--ivory);color:var(--ink);font:inherit;font-size:var(--fs-16)}
 .rv-workspace :is(input,select,textarea):focus {border-color:var(--grape)}
 .rv-workspace input[type=checkbox],.rv-workspace input[type=radio] {accent-color:var(--grape);width:20px;height:20px;vertical-align:-4px}
 .rv-workspace :is(button,a,textarea,input,select):focus-visible,.rv-save button:focus-visible {outline:3px solid var(--grape);outline-offset:3px}

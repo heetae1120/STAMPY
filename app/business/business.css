@@ -55,7 +55,7 @@
 .biz-shell button:disabled {opacity:.55;cursor:not-allowed;transform:none}
 .biz-shell :focus-visible,.biz-tools :focus-visible,.biz-signin :focus-visible {outline:3px solid var(--grape);outline-offset:3px}
 .biz-shell :is(input:not([type=checkbox]):not([type=radio]),select,textarea),.biz-tools :is(input:not([type=checkbox]):not([type=radio]),select,textarea) {
-  display:block;width:100%;max-width:100%;min-height:44px;padding:8px 12px;border:1.5px solid var(--line-strong);border-radius:var(--r-sm);background:var(--ivory);color:var(--ink);font:inherit;font-size:var(--fs-16);
+  display:block;width:100%;max-width:100%;min-height:44px;padding:8px 12px;border:1.5px solid var(--field-line);border-radius:var(--r-sm);background:var(--ivory);color:var(--ink);font:inherit;font-size:var(--fs-16);
   transition:border-color var(--dur-1);
 }
 .biz-shell :is(input,select,textarea):focus,.biz-tools :is(input,select,textarea):focus {border-color:var(--grape)}
