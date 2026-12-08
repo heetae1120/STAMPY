@@ -14,6 +14,13 @@
 - [API 계약과 프론트 전환](docs/API_SPEC.md) · [인증과 권한](docs/AUTH_PLAN.md)
 - [주문·결제·환불](docs/PAYMENT_PLAN.md) · [개발 로드맵과 테스트](docs/DEVELOPMENT_ROADMAP.md)
 
+## Phase 07 분석·리포트
+
+개발 서버 기록만으로 사업자·리뷰어·운영자 분석을 계산합니다. 사업자 센터의 **성과 분석**과 캠페인 **보고서** 탭(재진행 제안, PDF·CSV 결과 보고서), 마이페이지 **활동 통계**, 관리자 콘솔 **분석 센터**(비용·예산, 데이터 정합성, 보고서 이력)를 권한에 따라 사용할 수 있습니다. 로컬 모드의 `/rewards`는 서버 원장·재고로 교환합니다.
+
+- [분석 플랫폼](docs/ANALYTICS_PLATFORM.md) · [KPI 정의](docs/KPI_DEFINITIONS.md) · [데이터 모델](docs/ANALYTICS_DATA_MODEL.md) · [보고서 생성](docs/REPORT_GENERATION.md) · [보고서 접근](docs/REPORT_ACCESS_POLICY.md) · [Phase 07 보고](docs/PHASE_07_REPORT.md)
+- `npm run test:phase07`(실제 PDF 확인 포함), `npm run test:phase07-perf`, `npm run build:phase02` 후 `npm run test:analytics-browser`. PDF와 브라우저 테스트는 `STAMPY_CHROME`에 Chromium 경로가 필요합니다.
+
 ## Phase 06 관리자 콘솔
 
 `npm run dev:phase02` 후 [개발 계정 선택](http://127.0.0.1:8080/STAMPY/campaign-ops)에서 운영자나 역할별 관리자 계정을 고르고 [관리자 콘솔](http://127.0.0.1:8080/STAMPY/admin)을 여세요. 대시보드, 작업함, 스탬프·리워드, 고객지원·분쟁, 콘텐츠, 운영 설정, 관리자 권한, 감사 로그, 자동화를 권한에 따라 사용할 수 있습니다.

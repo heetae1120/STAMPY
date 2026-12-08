@@ -4,7 +4,7 @@
 
 ## 현재 단계
 
-07-F 완료 → 07-G 진행 중
+Phase 07 완료 (07-A~07-G). 최종 보고: [PHASE_07_REPORT.md](PHASE_07_REPORT.md)
 
 | 단계 | 상태 |
 | --- | --- |
@@ -14,7 +14,7 @@
 | 07-D 리뷰어 개인 분석 | 구현 및 검증 완료 |
 | 07-E 관리자 분석 센터·비용 | 구현 및 검증 완료 |
 | 07-F PDF/CSV 리포트·재진행 추천 | 구현 및 검증 완료 |
-| 07-G 접근·성능·통합 테스트, 문서 | 미착수 |
+| 07-G 접근·성능·통합 테스트, 문서 | 구현 및 검증 완료 |
 
 ## 07-A Phase 05 점검 결과
 
@@ -101,6 +101,15 @@ Phase 05(리워드샵) 보고서·`AGENTS.md`는 저장소에 없다. 리워드 
 
 07-F 중 발견해 고친 것: `/admin/console/reports` 핸들러가 운영자 여부를 직접 검사하지 않아 사업자 계정이 전체 이력을 볼 수 있었다(Phase 06 전수 권한 테스트가 발견). 핸들러에 `requirePermission(actor,'report.read')`를 넣고 07-F 테스트에도 사업자·리뷰어 403을 추가했다.
 
+## 07-G 변경 파일
+
+- `tests/phase07.test.mjs`: 07-G 접근 전수 점검(익명·리뷰어·운영자·소유 조직·다른 조직 × 모든 분석·보고서 경로, 리뷰어 본인 기록, 거부된 요청의 쓰기 없음)
+- `tests/phase07-perf.test.mjs` (신규, `npm run test:phase07-perf`): API로 만든 캠페인을 복제해 대량 데이터 구성 후 응답 시간 측정
+- `tests/analytics-browser.test.mjs` (신규, `npm run test:analytics-browser`): 분석·보고서·리워드샵·분석 센터를 1440·390px Chromium에서 확인
+- `tests/helpers/chromium.mjs`, `tests/helpers/server.mjs`: 기존 테스트 서버를 브라우저로 구동, 긴 준비 뒤 keep-alive 재설정 1회 재시도
+- `server/analytics/admin.mjs`: 콘텐츠 영역 1차 제출 시각을 revision 1 조인으로(1만 신청 1.4초 → 87ms), 검수 결정 수를 SQL에서 집계, 큰 배열 펼침 제거
+- 문서: `ANALYTICS_PLATFORM.md`, `ANALYTICS_DATA_MODEL.md`, `PHASE_07_REPORT.md` 신규; README, CLAUDE.md, ARCHITECTURE, DATABASE_SCHEMA, API_SPEC, DEVELOPMENT_ROADMAP 갱신
+
 ## 설계 결정
 
 - 새 권한 5개는 기존 역할에 마이그레이션으로 부여: SUPER_ADMIN 전부, OPERATIONS_MANAGER·ANALYST는 분석·내보내기·보고서 이력, CAMPAIGN_MANAGER는 분석 보기, REWARD_MANAGER는 분석 보기와 비용 보기·등록.
@@ -116,7 +125,9 @@ Phase 05(리워드샵) 보고서·`AGENTS.md`는 저장소에 없다. 리워드 
 | `npm run test:phase02`, `test:phase03` | 통과 |
 | `npm run test:phase04` | 2/2 통과 (009 마이그레이션 적용 포함) |
 | `npm run test:phase06` | 8/8 통과 |
-| `npm run test:phase07` | 10/10 통과 (07-A 2, 07-B 3, 07-C 1, 07-D 1, 07-E 2, 07-F 1 — 실제 Chromium PDF를 pdftotext·pdfinfo·pdffonts로 확인) |
+| `npm run test:phase07` | 11/11 통과 (07-A 2, 07-B 3, 07-C 1, 07-D 1, 07-E 2, 07-F 1 — 실제 Chromium PDF를 pdftotext·pdfinfo·pdffonts로 확인, 07-G 접근 전수 1) |
+| `npm run test:phase07-perf` | 1/1 통과 (500개 캠페인·1만 신청에서도 모든 응답 600ms 이하) |
+| `npm run test:analytics-browser` | 1/1 통과 (1440·390px) |
 | `npm run test:phase06` | 8/8 통과 (07-E 라우트 포함 전수 점검) |
 | `npm run test:admin-browser` | 1/1 통과 (분석 센터 포함) |
 | `npm run test:reviewer-browser` | 1/1 통과 (07-D 이후 회귀) |
@@ -128,4 +139,4 @@ Phase 05(리워드샵) 보고서·`AGENTS.md`는 저장소에 없다. 리워드 
 
 ## 다음
 
-07-G: 접근·격리 통합 테스트, 성능 점검, 분석 화면 브라우저 테스트, 문서 정리, 최종 보고.
+Phase 07 범위 완료. main 병합은 사용자 승인 후. Phase 08 인수인계는 `PHASE_07_REPORT.md` J절.
