@@ -17,7 +17,8 @@
     "test:phase04": "node --test tests/phase04.test.mjs tests/reviewer-migration.test.mjs",
     "test:reviewer-browser": "node --test tests/reviewer-browser.test.mjs",
     "test:admin-browser": "node --test tests/admin-browser.test.mjs",
-    "test:phase06": "node --test tests/phase06.test.mjs"
+    "test:phase06": "node --test tests/phase06.test.mjs",
+    "test:phase07": "node --test tests/phase07.test.mjs"
   },
   "dependencies": {
     "@electric-sql/pglite": "0.6.1",

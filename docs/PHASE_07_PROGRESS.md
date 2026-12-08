@@ -1,0 +1,81 @@
+# Phase 07 진행 기록 — 분석·리포트
+
+작업 브랜치: `claude/modest-franklin-4zthd1` (세션 규칙상 지정된 브랜치. 제안된 `feature/phase-07-analytics-reporting`은 쓰지 않음)
+
+## 현재 단계
+
+07-A 완료 → 07-B 진행 중
+
+| 단계 | 상태 |
+| --- | --- |
+| 07-A Phase 05 미완성 점검·리워드 서버 연동·정합성 | 구현 및 검증 완료 |
+| 07-B 공통 KPI 엔진·기간·비교 | 진행 중 |
+| 07-C 사업자 캠페인 분석 | 미착수 |
+| 07-D 리뷰어 개인 분석 | 미착수 |
+| 07-E 관리자 분석 센터·비용 | 미착수 |
+| 07-F PDF/CSV 리포트·재진행 추천 | 미착수 |
+| 07-G 접근·성능·통합 테스트, 문서 | 미착수 |
+
+## 07-A Phase 05 점검 결과
+
+Phase 05(리워드샵) 보고서·`AGENTS.md`는 저장소에 없다. 리워드 핵심(상품·재고·교환·환급 원장)은 Phase 06-C에서 서버에 만들어졌지만, 리뷰어 화면(`/rewards`, `/my/redemptions`)은 로컬 모드에서도 공개 데모 저장소(localStorage)를 쓰고 있었다.
+
+### 이번에 고친 것
+
+- 로컬(개발 서버) 모드에서 `/rewards`, `/rewards/:id`, `/my/redemptions`를 서버 화면(`app/reviewer/Rewards.tsx`)으로 연결. 잔액·상품·교환 내역은 `/reviewer/rewards`, `/reviewer/redemptions` API만 사용하고, 요청이 실패하면 오류를 보여 줄 뿐 데모 데이터로 바꾸지 않는다.
+- 교환 요청은 멱등 키(`idempotencyKey`)와 `expectedCost`를 보내 가격 변경·중복 클릭을 막는다.
+- 공개 데모 빌드(GitHub Pages)는 바뀌지 않았다. 데모 활동은 브라우저에만 있고 서버로 가지 않는다.
+- 리워드 상품에 내부 단가(`unit_cost`)를 추가하고 교환 시점 값을 `reward_redemptions.unit_cost`에 스냅샷으로 남긴다. 단가 변경은 과거 교환에 소급되지 않는다. 단가는 `cost.read` 권한자만 보고 `cost.manage` 권한자만 등록한다. 리뷰어 응답에는 포함되지 않는다.
+- 정합성 점검(`server/analytics/quality.mjs`): 읽기 전용 쿼리로 원장·재고·교환 불일치, 모집 초과, 지급 누락 등을 찾는다. 자동으로 고치거나 지우지 않는다.
+
+### Phase 05 미구현으로 남은 것 (이번 단계에서 만들지 않음)
+
+| 항목 | 상태 |
+| --- | --- |
+| 리워드 정책 버전 관리 | 없음. 상품 가격은 교환 시점 값(`cost`)이 교환 행에 남는다 |
+| 캠페인별 보상 스냅샷 | `campaigns.stamps`가 지급 기준. 별도 정책 테이블 없음 |
+| 상품 옵션·옵션별 재고 | 없음 |
+| 배송형 리워드·배송지 | 없음. 실제 배송을 켜지 않음 |
+| 관심 상품(위시리스트) | 없음 |
+| 브랜드 제휴 상품 | 없음 |
+| 스탬프 소멸(EXPIRE) | 없음. 원장 분류에서 소멸은 항상 0 |
+| 스티커 컬렉션 | 있음 (`user_stickers`) |
+| 원가·예산 | 07-E에서 추가 (`migration 009`) |
+
+## 집계 기준
+
+`docs/KPI_DEFINITIONS.md`에 정리 (07-B에서 작성).
+
+## 변경 파일 (07-A)
+
+- `app/main.tsx`, `app/phase02/Operations.tsx`: 로컬 모드 라우팅에 `/rewards` 추가
+- `app/reviewer/Rewards.tsx` (신규), `app/reviewer/Workspace.tsx`
+- `server/rewards.mjs`: 단가 스냅샷·권한별 노출
+- `server/admin-permissions.mjs`: `analytics.read`, `analytics.export`, `cost.read`, `cost.manage`, `report.read`
+- `server/migrations/009_analytics_reporting.sql` (신규): 권한, 비용·예산, 리포트 스냅샷·렌더·다운로드, 내보내기 이력, 분석용 인덱스
+- `server/analytics/quality.mjs` (신규)
+- `tests/helpers/server.mjs`, `tests/phase07.test.mjs` (신규), `package.json`(`test:phase07`)
+
+## 설계 결정
+
+- 새 권한 5개는 기존 역할에 마이그레이션으로 부여: SUPER_ADMIN 전부, OPERATIONS_MANAGER·ANALYST는 분석·내보내기·보고서 이력, CAMPAIGN_MANAGER는 분석 보기, REWARD_MANAGER는 분석 보기와 비용 보기·등록.
+- 비용·예산·리포트·내보내기 이력 테이블은 모두 append-only 트리거를 단다. 정정은 반대 금액 행을 추가한다.
+
+## 테스트 결과
+
+| 명령 | 결과 |
+| --- | --- |
+| `npm run typecheck` | 통과 |
+| `npm test` | 9/9 통과 |
+| `npm run test:phase02`, `test:phase03` | 통과 |
+| `npm run test:phase04` | 2/2 통과 (009 마이그레이션 적용 포함) |
+| `npm run test:phase06` | 8/8 통과 |
+| `npm run test:phase07` | 2/2 통과 (07-A) |
+
+## 차단 요소
+
+없음.
+
+## 다음
+
+07-B: `server/analytics/period.mjs`(KST 기간·비교), `server/analytics/kpi.mjs`(지표 정의·캠페인 집계).

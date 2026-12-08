@@ -12,10 +12,11 @@ import Calendar from './Calendar';
 import { ActivityDetail, ActivityList } from './Activity';
 import { BookmarkPage, Recommendations } from './Discovery';
 import { NoticeLink, Notifications, Support } from './Inbox';
+import { RewardDetail, RewardShop, Redemptions } from './Rewards';
 import { stage, type ReviewerData, type SavedCampaign, type Stats } from './model';
 
 const pages=[['/my','개요'],['/my/experiences','나의 체험단'],['/my/calendar','캘린더'],['/my/bookmarks','찜'],['/my/stickerbook','스티커북'],
- ['/my/stats','활동 통계'],['/my/notifications','알림'],['/my/profile','프로필'],['/my/support','고객지원']];
+ ['/rewards','리워드샵'],['/my/redemptions','교환 내역'],['/my/stats','활동 통계'],['/my/notifications','알림'],['/my/profile','프로필'],['/my/support','고객지원']];
 const rules={completed:'완료 활동',approved:'승인 리뷰',mission:'미션 이행률',onTime:'기한 준수율',issues:'미이행 기록 기준'};
 const categoryName=(key:string)=>key==='special'?'특별':categories[key as keyof typeof categories]??({home:'홈·인테리어',tech:'테크',kids:'키즈',sports:'스포츠',local:'지역',travel:'여행'}[key]??key);
 function Next({data}:{data:ReviewerData}){
@@ -87,7 +88,7 @@ function Dashboard({data,revision,refresh}:{data:ReviewerData;revision:number;re
     <div><h1>{data.profile.nickname}님의 활동</h1><p>LV.{data.growth.rank.level} {data.growth.rank.name}</p><Next data={data}/></div>
     <Mascot pose="flag" size={76}/></header>
    <div className="rv-tags"><Link to="/my/stamps">스탬프 {data.balance}개</Link><Link to="/my/stickerbook">스티커 {data.stickers.length}장</Link>
-     <Link to="/my/stats">완료 체험 {data.stats.completed}건</Link><Link to="/my/redemptions">리워드 교환 내역 · 데모</Link><Link to="/explore">보물지도</Link></div>
+     <Link to="/my/stats">완료 체험 {data.stats.completed}건</Link><Link to="/my/redemptions">리워드 교환 내역</Link><Link to="/explore">보물지도</Link></div>
    <section className="card p2-panel"><h2>지금 해야 할 활동</h2>
      {urgent.length?<ul>{urgent.map(a=><li key={a.id}><Link to={'/my/experiences/'+a.id}>{a.title}</Link> · {stage(a)}
         {a.scheduled_at?' · 방문 '+displayTime(a.scheduled_at):a.review_due?' · 리뷰 마감 '+displayTime(a.review_due):''}</li>)}</ul>:<p>지금 할 일이 없어요.</p>}
@@ -102,11 +103,14 @@ export default function Workspace({path,query,revision,refresh}:{path:string;que
  const dashboard=useBusinessData<ReviewerData>('/reviewer/dashboard',revision);
  const id=path.startsWith('/my/experiences/')?path.split('/')[3]:null;
  return <div className="rv-workspace">
-   <nav className="rv-nav" aria-label="나의 활동">{pages.map(([url,name])=><Link to={url} key={url} aria-current={path===url||id&&url==='/my/experiences'?'page':undefined}>{name}</Link>)}</nav>
+   <nav className="rv-nav" aria-label="나의 활동">{pages.map(([url,name])=><Link to={url} key={url} aria-current={path===url||id&&url==='/my/experiences'||url==='/rewards'&&path.startsWith('/rewards/')?'page':undefined}>{name}</Link>)}</nav>
    {id?<ActivityDetail key={id} id={id} revision={revision} refresh={refresh}/>:
    path==='/my/calendar'?<Calendar query={query} revision={revision} refresh={refresh}/>:
    path==='/my/bookmarks'?<BookmarkPage query={query} revision={revision} refresh={refresh}/>:
    path==='/my/support'?<Support query={query} revision={revision} refresh={refresh}/>:
+   path==='/rewards'?<RewardShop revision={revision} refresh={refresh}/>:
+   path.startsWith('/rewards/')?<RewardDetail id={path.split('/')[2]} revision={revision} refresh={refresh}/>:
+   path==='/my/redemptions'?<Redemptions revision={revision} refresh={refresh}/>:
    <DataState state={dashboard} retry={refresh}>{data=>{
      if(path==='/my/profile')return <Profile profile={data.profile} refresh={refresh}/>;
      if(path==='/my/stats')return <StatsPage data={data}/>;
