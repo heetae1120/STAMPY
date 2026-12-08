@@ -2,7 +2,7 @@
 import AdminBusiness from '../business/AdminBusiness';
 import AdminConsole,{sectionFor} from '../admin/Console';
 import {consolePages} from '../admin/pages';
-import PublishedBanners from '../admin/Published';
+import { BannerList, usePublishedBanners } from '../admin/Published';
 import {useEffect,useState} from 'react';
 import {Link,useLocation} from '../router';
 import ReviewerWorkspace from '../reviewer/Workspace';
@@ -47,6 +47,7 @@ export default function Operations(){
  if(query.get('view')==='map')filters.set('kind','visit');
  const selectors=new URLSearchParams(query);selectors.delete('campaign');
  const campaigns=useRemote<Campaign[]>(browse&&!recommended?'/campaigns?'+filters:'',rev);
+ const banners=usePublishedBanners(browse?(actor?.role==='business'?'business':'reviewer'):'');
  const campaign=useRemote<Campaign>(detail?'/campaigns/'+path.split('/').pop():'',rev);
  const accounts=useRemote<Actor[]>(path==='/campaign-ops'||path==='/login'?'/dev/identities':'',rev);
  const adminAccounts=useRemote<(Actor&{adminRole:string})[]>(path==='/campaign-ops'||path==='/login'?'/dev/admin-identities':'',rev);
@@ -76,9 +77,10 @@ export default function Operations(){
     </details>}
     {actor&&<ActionForm button="개발 계정 종료" run={()=>change('/dev/logout',{})}>{null}</ActionForm>}
    </section>}
-   {browse&&<section><h1 className="h1">체험단 모집</h1><PublishedBanners audience={actor?.role==='business'?'business':'reviewer'}/>{query.get('view')==='recommended'&&!recommended&&<p><Link to="/campaign-ops">맞춤 추천을 보려면 리뷰어 개발 계정을 선택하세요.</Link></p>}<CampaignFilters query={query} key={query.toString()}/>
-    {recommended?<Recommendations query={filters} saved={bookmarks} refresh={refresh} revision={rev}/>:
-     campaigns.data?<CampaignResults rows={campaigns.data} map={query.get('view')==='map'} query={query} bookmarks={bookmarks} refresh={refresh}/>:!error&&<p role="status">체험단을 불러오는 중…</p>}
+   {browse&&<section><h1 className="h1">체험단 모집</h1>{query.get('view')==='recommended'&&!recommended&&<p><Link to="/campaign-ops">맞춤 추천을 보려면 리뷰어 개발 계정을 선택하세요.</Link></p>}<CampaignFilters query={query} key={query.toString()}/>
+    {/* Banners appear with the results, not above the filters, so a late banner does not push the page down. */}
+    {recommended?<><BannerList rows={banners.data}/><Recommendations query={filters} saved={bookmarks} refresh={refresh} revision={rev}/></>:
+     campaigns.data&&(banners.data||banners.error)?<><BannerList rows={banners.data}/><CampaignResults rows={campaigns.data} map={query.get('view')==='map'} query={query} bookmarks={bookmarks} refresh={refresh}/></>:!error&&<p role="status">체험단을 불러오는 중…</p>}
    </section>}
    {detail&&(campaign.data?<CampaignDetails c={campaign.data} actor={actor} reload={refresh} bookmarked={bookmarks?.has(campaign.data.id)}/>:!error&&<p role="status">상세 내용을 불러오는 중…</p>)}
    {admin&&<AdminConsole path={path} query={query} revision={rev} refresh={refresh} extra={consolePages({query,revision:rev,refresh})} legacy={{
