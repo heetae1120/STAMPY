@@ -39,7 +39,7 @@ const pages = [
   ['experiences', '체험단 모집'], ['rewards', '리워드샵'], ['brands', '브랜드 제휴'], ['faq', 'FAQ'],
   ['login', '탐험 시작하기'], ['my', '마이페이지'], ['my/profile', '프로필'], ['my/stickerbook', '나의 스티커북'],
   ['my/stamps', '스탬프 내역'], ['my/experiences', '체험단 활동'], ['my/reviews', '리뷰 미션'],
-  ['my/redemptions', '교환 신청 내역'], ['admin', '운영 대시보드'], ['styleguide', '디자인 시스템'],
+  ['my/redemptions', '교환 신청 내역'], ['admin', '운영 대시보드'],
   ...mod.CAMPAIGNS.map(c => ['experiences/' + c.slug, c.title]),
   ...mod.REWARDS.map(r => ['rewards/' + r.slug, r.name]),
 ];
@@ -54,7 +54,6 @@ const shell = (title, description) => `<!doctype html>
 <meta name="description" content="${description}">
 <meta name="theme-color" content="#FFF8EB">
 <link rel="icon" href="assets/app/favicon.svg" type="image/svg+xml">
-<link rel="preload" href="assets/fonts/PretendardVariable.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="assets/fonts/pretendard.css">
 <link rel="stylesheet" href="assets/fonts/jua/jua.css">
 <link rel="stylesheet" href="assets/fonts/fredoka/fredoka.css">
