@@ -79,6 +79,9 @@ export async function applicationRows(tx, campaignIds) {
 
 const ms = v => v == null ? null : new Date(v).getTime();
 const avg = list => list.length ? list.reduce((s, v) => s + v, 0) / list.length : null;
+// A negative interval means the source records are out of order (reported by the data quality checks); it is
+// left out of averages rather than shown as negative time.
+const span = (list, from, to) => { if (from && to && ms(to) >= ms(from)) list.push((ms(to) - ms(from)) / 3600000); };
 
 // Counts for a set of application rows. `quota` is the summed recruitment target of the campaigns involved.
 export function summarize(rows, quota, now) {
@@ -101,7 +104,7 @@ export function summarize(rows, quota, now) {
     if (a.op_state !== 'completed') continue;
     t.experienced++;
     t.review_obligated++;
-    if (a.selected_at && a.op_done) toExperience.push((ms(a.op_done) - ms(a.selected_at)) / 3600000);
+    span(toExperience, a.selected_at, a.op_done);
     const approved = a.review_status === 'approved';
     if (approved || nowMs >= ms(a.review_due)) t.due_base++;
     if (!a.review_status) { t.not_submitted++; continue; }
@@ -109,14 +112,14 @@ export function summarize(rows, quota, now) {
     t.submission_versions += a.versions;
     if (a.revision > 1) t.resubmitted++;
     if (a.changes_n > 0) { t.changes_people++; t.changes_requests += a.changes_n; }
-    if (a.op_done && a.first_submitted) toSubmit.push((ms(a.first_submitted) - ms(a.op_done)) / 3600000);
+    span(toSubmit, a.op_done, a.first_submitted);
     if (a.review_status === 'submitted') t.pending++;
     if (a.review_status === 'changes') t.in_changes++;
     if (a.review_status === 'rejected') { t.rejected++; t.decided++; }
     if (approved) {
       t.approved++; t.decided++; t.approved_contents += a.urls;
       if (ms(a.first_submitted) <= ms(a.review_due)) t.on_time++;
-      if (a.first_submitted && a.approved_at) toApprove.push((ms(a.approved_at) - ms(a.first_submitted)) / 3600000);
+      span(toApprove, a.first_submitted, a.approved_at);
     }
   }
   return { counts: t, durations: { selectionToExperienceHours: avg(toExperience), experienceToSubmissionHours: avg(toSubmit),

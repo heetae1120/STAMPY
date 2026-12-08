@@ -13,6 +13,7 @@ import { HttpError, requireThat, uuid } from './validation.mjs';
 import { one } from './records.mjs';
 import { registerReviewerRoutes } from './reviewer.mjs';
 import { registerBusinessRoutes } from './business.mjs';
+import { registerBusinessAnalyticsRoutes } from './analytics/business.mjs';
 import { STICKERS } from '../app/data/catalog.ts';
 
 const hash=token=>createHash('sha256').update(token).digest('hex');
@@ -90,6 +91,7 @@ route('POST',/^\/admin\/stamps\/adjust$/,({tx,actor,b})=>adjustStamps(tx,actor,b
 route('GET',/^\/admin\/overview$/,({tx,actor,now})=>overview(tx,actor,now));
 
 registerBusinessRoutes(route);
+registerBusinessAnalyticsRoutes(route);
 registerReviewerRoutes(route);
 registerAdminConsoleRoutes(route);
 
@@ -112,7 +114,7 @@ export function createAppServer(db,{mode,clock=()=>new Date(),root=process.cwd()
         if(url.pathname.startsWith('/STAMPY/')){
           const relative=decodeURIComponent(url.pathname.slice('/STAMPY'.length));
           if(shellPaths.test(relative)){
-            const html=(await readFile(resolve(root,'.stampy-local/web/index.html'),'utf8')).replace('<head>','<head>\n<meta name="stampy-phase02" content="local"><link rel="stylesheet" href="/STAMPY/assets/app/phase02.css"><link rel="stylesheet" href="/STAMPY/assets/app/business.css"><link rel="stylesheet" href="/STAMPY/assets/app/reviewer.css"><link rel="stylesheet" href="/STAMPY/assets/app/admin.css">');
+            const html=(await readFile(resolve(root,'.stampy-local/web/index.html'),'utf8')).replace('<head>','<head>\n<meta name="stampy-phase02" content="local"><link rel="stylesheet" href="/STAMPY/assets/app/phase02.css"><link rel="stylesheet" href="/STAMPY/assets/app/business.css"><link rel="stylesheet" href="/STAMPY/assets/app/reviewer.css"><link rel="stylesheet" href="/STAMPY/assets/app/admin.css"><link rel="stylesheet" href="/STAMPY/assets/app/analytics.css">');
             res.writeHead(200,{'content-type':'text/html; charset=utf-8','cache-control':'no-store'});
             return res.end(html);
           }
@@ -121,6 +123,7 @@ export function createAppServer(db,{mode,clock=()=>new Date(),root=process.cwd()
               relative==='/assets/app/reviewer.css' ? resolve(root,'app/reviewer/reviewer.css') :
               relative==='/assets/app/business.css' ? resolve(root,'app/business/business.css') :
               relative==='/assets/app/admin.css' ? resolve(root,'app/admin/admin.css') :
+              relative==='/assets/app/analytics.css' ? resolve(root,'app/analytics/analytics.css') :
               resolve(root,relative.startsWith('/assets/app/')?'.stampy-local/web'+relative:'.'+relative);
             const type=staticFiles.get(file.split('.').pop());
             if(type&&file.startsWith(resolve(root)+sep)){

@@ -193,3 +193,86 @@ test('07-B engine over real API records matches the hand-computed scenario', asy
   const tr = trends(rows, period, 'day', bucketLabels(period, 'day'));
   assert.deepEqual(tr.series.map(s => s.points.reduce((n, p) => n + p.value, 0)), [3, 2, 1, 1, 1]);
 });
+
+test('07-C business analytics: org-scoped dashboard, detail, comparison, costs and CSV export', async t => {
+  const ctx = await start(t);
+  const { db, request, raw, login, at, clock } = ctx;
+  await login({ ops: 'operator', rookie: 'rookie', active: 'active', excellent: 'excellent', owner: 'active-business', other: 'new-business' });
+  const first = await standardCampaign(ctx);
+  const second = await standardCampaign(ctx, { title: '=SUM(1,2)' }, 100);
+  clock.now = new Date(at(140));
+  const id = first.campaign.id, id2 = second.campaign.id;
+
+  // Access: anonymous 401, reviewer 403, admin 403 (admins use the console analytics), other org 404 / empty.
+  assert.equal((await raw(null, '/business/analytics')).status, 401);
+  assert.equal((await raw('rookie', '/business/analytics')).status, 403);
+  assert.equal((await raw('ops', '/business/analytics')).status, 403);
+  assert.equal((await raw('other', '/business/analytics/campaigns/' + id)).status, 404);
+  assert.equal((await raw('other', '/business/analytics/compare?ids=' + id + ',' + id2)).status, 404);
+  assert.equal((await raw('other', '/business/campaigns/' + id + '/costs', { category: 'product', basis: 'actual', amount: 1, idempotencyKey: 'other-cost-01' })).status, 404);
+  assert.equal((await raw('other', '/business/analytics/export?dataset=contents&campaign_id=' + id)).status, 404);
+  assert.equal((await request('other', '/business/analytics?period=all')).campaigns.length, 0);
+
+  const dash = await request('owner', '/business/analytics?period=all');
+  assert.equal(dash.metricVersion, 'kpi-2026.12-v1');
+  assert.equal(dash.summary.campaigns, 2);
+  // Weighted: both campaigns are identical → same rates as one campaign.
+  assert.equal(dash.summary.counts.valid, 4);
+  assert.equal(dash.summary.counts.approved, 2);
+  assert.equal(dash.summary.rates.mission_completion, 50);
+  assert.equal(dash.summary.simple.mission_completion.value, 50);
+  assert.equal(dash.summary.simple.mission_completion.campaigns, 2);
+  assert.equal('decided_approval_rate' in dash.summary.rates, false, 'admin-only metric is hidden');
+  assert.deepEqual(dash.funnel.map(s => s.value), [4, 4, 2, 2, 2]);
+  assert.deepEqual(dash.channels.map(c => [c.channel, c.valid, c.approved_contents]), [['blog', 2, 4], ['instagram', 2, 0]]);
+  const body = JSON.stringify(dash);
+  for (const leak of ['rookie', 'active', 'excellent', 'blog.example.test/rookie', '신규 리뷰어']) assert(!body.includes(leak), 'dashboard leaks ' + leak);
+  // Cohort filtering: a period with no recruitment starts has no campaigns and null rates.
+  const none = await request('owner', '/business/analytics?period=custom&from=2020-01-01&to=2020-01-31');
+  assert.equal(none.summary.campaigns, 0);
+  assert.equal(none.summary.rates.fill_rate, null);
+  assert.equal((await raw('owner', '/business/analytics?period=forever')).status, 422);
+  assert.equal((await raw('owner', '/business/analytics?cohort=bad')).status, 422);
+
+  const detail = await request('owner', '/business/analytics/campaigns/' + id2);
+  assert.equal(detail.counts.approved_contents, 2);
+  assert.equal(detail.contents.items.length, 2);
+  assert(detail.contents.usageNotice.includes('2차'));
+  assert.equal(detail.previousCampaign.id, id);
+  assert.equal(detail.previousCampaign.comparison.mission_completion.pp, 0);
+  assert.equal(detail.costs.perApprovedPerson, null);
+  assert(!JSON.stringify(detail).includes('reviewer_id'));
+  assert.equal((await request('owner', '/business/analytics/campaigns/' + id)).previousCampaign, null);
+
+  // Self-reported costs: append-only, idempotent, corrections by negative rows.
+  const cost = { category: 'product', basis: 'actual', amount: 30000, memo: '제공 메뉴', idempotencyKey: 'cost-key-0001' };
+  assert.equal((await request('owner', '/business/campaigns/' + id2 + '/costs', cost)).total, 30000);
+  assert.equal((await request('owner', '/business/campaigns/' + id2 + '/costs', cost)).replayed, true);
+  await request('owner', '/business/campaigns/' + id2 + '/costs', { ...cost, amount: 1 }, 409);
+  await request('owner', '/business/campaigns/' + id2 + '/costs', { ...cost, amount: 0, idempotencyKey: 'cost-key-0002' }, 422);
+  await request('owner', '/business/campaigns/' + id2 + '/costs', { category: 'operation', basis: 'estimated', amount: -10000, memo: '정정', idempotencyKey: 'cost-key-0003' });
+  const withCost = await request('owner', '/business/analytics/campaigns/' + id2);
+  assert.equal(withCost.costs.total, 20000);
+  assert.equal(withCost.costs.perApprovedPerson, 20000);
+  assert.equal(withCost.costs.perApprovedContent, 10000);
+  assert.equal(withCost.costs.hasEstimate, true);
+  await assert.rejects(db.query('UPDATE campaign_cost_records SET amount=1'));
+
+  const cmp = await request('owner', '/business/analytics/compare?ids=' + id + ',' + id2);
+  assert.equal(cmp.campaigns.length, 2);
+  assert.equal(cmp.weighted.approval_rate, 100);
+  assert.equal((await raw('owner', '/business/analytics/compare?ids=' + id)).status, 422);
+
+  // CSV: BOM, formula guard, audit and export history.
+  const csv = await request('owner', '/business/analytics/export?dataset=campaigns&period=all');
+  assert(csv.csv.startsWith('﻿"캠페인"'));
+  assert(csv.csv.includes(`"'=SUM(1,2)"`), 'formula is neutralised');
+  assert.equal(csv.rows, 2);
+  const contents = await request('owner', '/business/analytics/export?dataset=contents&campaign_id=' + id);
+  assert.equal(contents.rows, 2);
+  const events = (await db.query("SELECT scope,organization_id,dataset FROM analytics_export_events WHERE actor_id='active-business'")).rows;
+  assert.deepEqual(events.map(e => e.dataset).sort(), ['campaigns', 'contents']);
+  assert.equal((await db.query("SELECT count(*)::int AS n FROM audit_events WHERE action='analytics.export'")).rows[0].n, 2);
+  for (let i = 0; i < 28; i++) await request('owner', '/business/analytics/export?dataset=channels&period=all');
+  assert.equal((await raw('owner', '/business/analytics/export?dataset=channels&period=all')).status, 429);
+});

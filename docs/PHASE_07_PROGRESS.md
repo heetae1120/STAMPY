@@ -4,14 +4,14 @@
 
 ## 현재 단계
 
-07-B 완료 → 07-C 진행 중
+07-C 완료 → 07-D 진행 중
 
 | 단계 | 상태 |
 | --- | --- |
 | 07-A Phase 05 미완성 점검·리워드 서버 연동·정합성 | 구현 및 검증 완료 |
 | 07-B 공통 KPI 엔진·기간·비교 | 구현 및 검증 완료 |
-| 07-C 사업자 캠페인 분석 | 진행 중 |
-| 07-D 리뷰어 개인 분석 | 미착수 |
+| 07-C 사업자 캠페인 분석 | 구현 및 검증 완료 |
+| 07-D 리뷰어 개인 분석 | 진행 중 |
 | 07-E 관리자 분석 센터·비용 | 미착수 |
 | 07-F PDF/CSV 리포트·재진행 추천 | 미착수 |
 | 07-G 접근·성능·통합 테스트, 문서 | 미착수 |
@@ -63,9 +63,18 @@ Phase 05(리워드샵) 보고서·`AGENTS.md`는 저장소에 없다. 리워드 
 - `server/analytics/quality.mjs` (신규)
 - `tests/helpers/server.mjs`, `tests/phase07.test.mjs` (신규), `package.json`(`test:phase07`)
 
+## 07-C 변경 파일
+
+- `server/analytics/business.mjs` (신규): 대시보드·상세·비교·비용·CSV, `server/analytics/exports.mjs` (신규): CSV 셀 보호·내보내기 이력·속도 제한
+- `server/http.mjs`: 라우트 등록, 로컬 `analytics.css` 제공
+- `app/analytics/charts.tsx`, `app/analytics/analytics.css` (신규): 공용 지표 카드·막대·작은 추이 그래프·표
+- `app/business/Analytics.tsx` (신규), `Portal.tsx`(성과 분석 메뉴), `Work.tsx`(보고서 탭에 캠페인 성과)
+- 평균 소요 시간에서 순서가 뒤바뀐 기록(음수 간격)을 제외하고, 정합성 점검 `submission_before_experience`를 추가
+
 ## 설계 결정
 
 - 새 권한 5개는 기존 역할에 마이그레이션으로 부여: SUPER_ADMIN 전부, OPERATIONS_MANAGER·ANALYST는 분석·내보내기·보고서 이력, CAMPAIGN_MANAGER는 분석 보기, REWARD_MANAGER는 분석 보기와 비용 보기·등록.
+- 사업자 분석 경로는 관리자 권한 매핑에 넣지 않았다(관리자 403). 관리자는 콘솔 분석 센터를 쓴다.
 - 비용·예산·리포트·내보내기 이력 테이블은 모두 append-only 트리거를 단다. 정정은 반대 금액 행을 추가한다.
 
 ## 테스트 결과
@@ -77,7 +86,8 @@ Phase 05(리워드샵) 보고서·`AGENTS.md`는 저장소에 없다. 리워드 
 | `npm run test:phase02`, `test:phase03` | 통과 |
 | `npm run test:phase04` | 2/2 통과 (009 마이그레이션 적용 포함) |
 | `npm run test:phase06` | 8/8 통과 |
-| `npm run test:phase07` | 5/5 통과 (07-A 2건, 07-B 3건) |
+| `npm run test:phase07` | 6/6 통과 (07-A 2, 07-B 3, 07-C 1) |
+| `npm run test:business-browser` | 1/1 통과 (07-C 이후 회귀) |
 
 ## 차단 요소
 
@@ -85,4 +95,4 @@ Phase 05(리워드샵) 보고서·`AGENTS.md`는 저장소에 없다. 리워드 
 
 ## 다음
 
-07-C: 사업자 분석 API(`/business/analytics*`)와 화면.
+07-D: 리뷰어 개인 분석(`/reviewer/analytics`)과 /my/stats 확장.

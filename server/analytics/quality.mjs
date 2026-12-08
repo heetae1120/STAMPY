@@ -47,6 +47,10 @@ export const QUALITY_CHECKS = [
   { id: 'decision_before_submission', label: '제출보다 앞선 검수 기록', severity: 'warn', sql: `
     SELECT d.id::text AS id, '리뷰 '||d.review_id||' · '||d.revision||'차' AS detail, '/admin/audit?target='||d.review_id AS link
     FROM review_decisions d JOIN review_submissions s ON s.review_id=d.review_id AND s.revision=d.revision WHERE d.created_at<s.submitted_at` },
+  { id: 'submission_before_experience', label: '체험 완료보다 앞선 리뷰 제출', severity: 'warn', sql: `
+    SELECT r.id::text AS id, c.title AS detail, '/admin?campaign='||c.id AS link FROM reviews r
+    JOIN applications a ON a.id=r.application_id JOIN campaigns c ON c.id=a.campaign_id JOIN operations o ON o.application_id=a.id
+    JOIN review_submissions s ON s.review_id=r.id AND s.revision=1 WHERE o.completed_at IS NOT NULL AND s.submitted_at<o.completed_at` },
   { id: 'completed_without_cost', label: '비용이 등록되지 않은 종료 캠페인', severity: 'info', sql: `
     SELECT c.id::text AS id, c.title AS detail, '/admin?campaign='||c.id AS link FROM campaigns c
     WHERE c.state='completed' AND NOT EXISTS (SELECT 1 FROM campaign_cost_records k WHERE k.campaign_id=c.id)` },
