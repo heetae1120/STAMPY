@@ -38,7 +38,7 @@ async function start(t){
 }
 
 // Moves a campaign through review, recruiting and selection to an approved review, using the existing APIs.
-export async function approvedReview(ctx,reviewer='rookie'){
+export async function approvedReview(ctx,reviewer='rookie',{submit=true}={}){
  const {request,at,clock,draft}=ctx;
  const move=(c,state)=>request('ops','/manage/campaigns/'+c.id+'/state',{state,version:c.version,reason:'Phase 06 시나리오'});
  let c=await request('ops','/manage/campaigns',draft());
@@ -54,6 +54,7 @@ export async function approvedReview(ctx,reviewer='rookie'){
  clock.now=new Date(at(9));
  await request('ops','/manage/applications/'+a.id+'/experience',{action:'scheduled',scheduledAt:at(10),reason:'일정'});
  await request('ops','/manage/applications/'+a.id+'/experience',{action:'completed',reason:'방문 완료'});
+ if(!submit)return {campaign:c,application:a};
  const review=await request(reviewer,'/me/applications/'+a.id+'/review',{channel:'blog',url:'https://blog.example.test/post',
    additional:[],message:'',missions:[0],disclosed:true,experienced:true});
  return {campaign:c,application:a,review};
@@ -364,4 +365,69 @@ test('06-E role management blocks self-elevation and last SUPER_ADMIN removal; a
  const page2=await request('analyst','/admin/console/audit?action=test.page&before='+encodeURIComponent(page1.next));
  assert.equal(page2.rows.length,5);
  assert.equal(new Set([...page1.rows,...page2.rows].map(r=>r.id)).size,105);
+});
+
+test('06-F automation only flags work and sends one reminder; it never decides or changes records',async t=>{
+ const ctx=await start(t);
+ const {request,login,db,at,clock}=ctx;
+ await login({ops:'operator',manager:'ops-manager',analyst:'analyst',content:'content-admin',support:'support-admin',rookie:'rookie'});
+ const {application}=await approvedReview(ctx,'rookie',{submit:false});
+ const ticket=await request('rookie','/reviewer/support',{kind:'stamps',subject:'자동화 문의',message:'답변 기다려요'});
+ const dispute=await request('support','/admin/console/disputes',{kind:'reward',summary:'교환권 수령 이견',idempotencyKey:'auto-dispute-1'});
+ // Permissions: content managers and analysts cannot see automation; operations managers can read and run but not change it.
+ await request('content','/admin/console/automation',undefined,403);
+ await request('analyst','/admin/console/automation',undefined,403);
+ const overview=await request('manager','/admin/console/automation');
+ assert.deepEqual(overview.rules.map(r=>r.id),['dispute-idle-flag','review-overdue-reminder','schedule-request-flag','stale-support-flag']);
+ await request('analyst','/admin/console/automation/run',{},403);
+ await request('manager','/admin/console/automation/stale-support-flag',{enabled:false,version:1,reason:'점검'},403,'PATCH');
+ // Snapshot every record automation must never touch.
+ const snapshot=async()=>JSON.stringify(await Promise.all([
+  'SELECT id,state,version FROM campaigns ORDER BY id','SELECT id,status FROM applications ORDER BY id',
+  'SELECT application_id,state,schedule_request FROM operations ORDER BY application_id','SELECT id,status,revision FROM reviews ORDER BY id',
+  'SELECT id,state,version FROM disputes ORDER BY id','SELECT id,state FROM reviewer_cases ORDER BY id',
+  'SELECT id,account_id,amount FROM stamp_ledger ORDER BY id','SELECT id,stock FROM reward_items ORDER BY id',
+  'SELECT id,status FROM reward_redemptions ORDER BY id','SELECT account_id,activity_restricted FROM reviewer_profiles ORDER BY account_id',
+ ].map(async sql=>(await db.query(sql)).rows)));
+ clock.now=new Date(at(50));
+ const before=await snapshot();
+ const run=await request('manager','/admin/console/automation/run',{});
+ assert.deepEqual(run.results['review-overdue-reminder'],{matched:1,flagged:1,notified:1});
+ assert.deepEqual(run.results['stale-support-flag'],{matched:1,flagged:1,notified:0});
+ assert.deepEqual(run.results['dispute-idle-flag'],{matched:1,flagged:1,notified:0});
+ assert.equal(await snapshot(),before);
+ // The inbox shows the flags with raised priority; the decision is still a person's.
+ const inbox=await request('ops','/admin/console/inbox?view=all');
+ const flagged=inbox.items.filter(i=>i.flag);
+ assert.deepEqual(flagged.map(i=>i.kind+':'+i.target).sort(),['dispute:'+dispute.id,'overdue_review:'+application.id,'reviewer_support:'+ticket.id].sort());
+ assert(flagged.every(i=>i.priority==='high'));
+ // A second run matches the same work but does not flag or notify again.
+ const again=await request('ops','/admin/console/automation/run',{});
+ assert(Object.values(again.results).every(r=>r.flagged===0&&r.notified===0));
+ assert.equal((await db.query(`SELECT count(*)::int AS n FROM notifications WHERE kind='review_overdue'`)).rows[0].n,1);
+ assert.equal(await snapshot(),before);
+ // A person who lowers the priority keeps that choice; automation does not raise it again.
+ const item=flagged.find(i=>i.kind==='reviewer_support');
+ await request('ops','/admin/console/inbox/reviewer_support/'+ticket.id,{status:'in_progress',priority:'normal',version:item.version},200,'PATCH');
+ await request('ops','/admin/console/automation/run',{});
+ assert.equal((await request('ops','/admin/console/inbox?kind=reviewer_support')).items[0].priority,'normal');
+ // Disabled rules do not run; changes need a version and reason and are audited.
+ const rule=overview.rules.find(r=>r.id==='review-overdue-reminder');
+ await request('ops','/admin/console/automation/review-overdue-reminder',{enabled:false,version:rule.version},422,'PATCH');
+ await request('ops','/admin/console/automation/review-overdue-reminder',{enabled:false,version:rule.version,reason:'일시 중지'},200,'PATCH');
+ await request('ops','/admin/console/automation/review-overdue-reminder',{enabled:true,version:rule.version,reason:'중복'},409,'PATCH');
+ const off=await request('ops','/admin/console/automation/run',{});
+ assert.equal(off.results['review-overdue-reminder'],undefined);
+ // Runs are append-only and visible to readers; audit records manual runs that changed something and rule changes.
+ await assert.rejects(db.query('DELETE FROM automation_runs'),/append-only/);
+ assert.equal((await request('manager','/admin/console/automation')).runs.length,4);
+ const log=await request('ops','/admin/console/audit?action=automation');
+ assert.deepEqual([...new Set(log.rows.map(e=>e.action))].sort(),['automation.rule','automation.run']);
+ const dash=await request('manager','/admin/console/dashboard?period=7d');
+ assert.equal(dash.sections.automation.flags_open,3);
+ // The scheduled runner works the same way without an actor.
+ const {runScheduledAutomation}=await import('../server/automation.mjs');
+ const scheduled=await runScheduledAutomation(db,at(51));
+ assert.equal(scheduled.trigger,'schedule');
+ assert.equal(await snapshot(),before);
 });
