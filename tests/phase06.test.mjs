@@ -17,15 +17,20 @@ async function start(t){
  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
  const origin='http://127.0.0.1:'+server.address().port;
  const cookies=new Map();
- async function request(who,path,body,status=200,method=body===undefined?'GET':'POST'){
+ // Sends a request without checking the status; `request` below asserts it.
+ async function raw(who,path,body,method=body===undefined?'GET':'POST'){
    const response=await fetch(origin+'/api/v1'+path,{method,headers:{
      ...(cookies.has(who)?{cookie:cookies.get(who)}:{}),...(body===undefined?{}:{origin,'content-type':'application/json'}),
    },body:body===undefined?undefined:JSON.stringify(body)});
    const text=await response.text();
    const json=response.headers.get('content-type')?.startsWith('application/json')?JSON.parse(text):{data:text};
-   assert.equal(response.status,status,method+' '+path+' '+text.slice(0,400)+' '+errors.join(' '));
    if(response.headers.has('set-cookie'))cookies.set(who,response.headers.get('set-cookie').split(';')[0]);
-   return json.data??json.error;
+   return {status:response.status,text,data:json.data??json.error};
+ }
+ async function request(who,path,body,status=200,method=body===undefined?'GET':'POST'){
+   const result=await raw(who,path,body,method);
+   assert.equal(result.status,status,method+' '+path+' '+result.text.slice(0,400)+' '+errors.join(' '));
+   return result.data;
  }
  const login=async map=>{for(const [who,id] of Object.entries(map))await request(who,'/dev/session',{id});};
  const draft=(over={})=>({organization_id:'active-shop',title:'Phase 06 운영 테스트',kind:'visit',brand:'가상 브랜드',venue:'가상 매장',region:'서울',
@@ -34,7 +39,7 @@ async function start(t){
    announce_at:at(7),experience_start:at(8),experience_end:at(14),review_due:at(48),
    visit:{address:'가상 주소',latitude:37.51,longitude:127.03,naverUrl:'',hours:'11:00~18:00',reservation:true,companions:1,
      excludedDays:[],menu:'테스트 메뉴',extraCost:'없음'},...over});
- return {db,request,login,at,clock,errors,draft};
+ return {db,raw,request,login,at,clock,errors,draft};
 }
 
 // Moves a campaign through review, recruiting and selection to an approved review, using the existing APIs.
@@ -430,4 +435,35 @@ test('06-F automation only flags work and sends one reminder; it never decides o
  const scheduled=await runScheduledAutomation(db,at(51));
  assert.equal(scheduled.trigger,'schedule');
  assert.equal(await snapshot(),before);
+});
+
+test('06 integration: every console route is denied without its permission and allowed with it',async t=>{
+ const ctx=await start(t);
+ const {raw,request,login,db}=ctx;
+ const {registerAdminConsoleRoutes}=await import('../server/admin-console.mjs');
+ const routes=[];
+ registerAdminConsoleRoutes((method,pattern,fn,auth=true,permission)=>routes.push({method,pattern,auth,permission}));
+ // Turn each route pattern into a concrete sample path: alternations take their first option, other groups a sample id.
+ const sample=pattern=>pattern.source.replace(/^\^|\$$/g,'').replace(/\((?!\?)([^()]*)\)/g,(_,g)=>g.includes('|')?g.split('|')[0]:'sample').replaceAll('\\/','/');
+ const admins=(await db.query(`SELECT a.account_id, array_agg(DISTINCT p) AS permissions FROM admin_role_assignments a
+   JOIN admin_roles r ON r.id=a.role_id, unnest(r.permissions) p GROUP BY a.account_id`)).rows;
+ await login(Object.fromEntries([...admins.map(a=>[a.account_id,a.account_id]),['rookie','rookie'],['owner','active-business']]));
+ const guarded=routes.filter(r=>r.auth&&sample(r.pattern).startsWith('/admin/'));
+ assert(guarded.length>=36,'expected the full console surface, got '+guarded.length);
+ for(const r of guarded){
+   assert(r.permission in PERMISSIONS,r.method+' '+r.pattern+' has no known permission');
+   const path=sample(r.pattern), body=r.method==='GET'?undefined:{};
+   await request(null,path,body,401,r.method);
+   await request('rookie',path,body,403,r.method);
+   await request('owner',path,body,403,r.method);
+   const without=admins.find(a=>!a.permissions.includes(r.permission));
+   if(without)assert.equal((await request(without.account_id,path,body,403,r.method)).code,'PERMISSION_DENIED',r.method+' '+path);
+   const holder=admins.find(a=>a.permissions.includes(r.permission));
+   const allowed=await raw(holder.account_id,path,body,r.method);
+   assert(allowed.status<500,r.method+' '+path+' '+allowed.text.slice(0,200));
+   assert.notEqual(allowed.data?.code,'PERMISSION_DENIED',r.method+' '+path+' denied for '+holder.account_id);
+ }
+ // Empty sample calls are rejected by validation, so they create no redemptions or role changes.
+ assert.equal((await db.query('SELECT count(*)::int AS n FROM reward_redemptions')).rows[0].n,0);
+ assert.equal((await db.query("SELECT count(*)::int AS n FROM audit_events WHERE action LIKE 'admin.role.%'")).rows[0].n,0);
 });

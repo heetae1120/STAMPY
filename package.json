@@ -16,6 +16,7 @@
     "test:business-browser": "node --test tests/business-browser.test.mjs",
     "test:phase04": "node --test tests/phase04.test.mjs tests/reviewer-migration.test.mjs",
     "test:reviewer-browser": "node --test tests/reviewer-browser.test.mjs",
+    "test:admin-browser": "node --test tests/admin-browser.test.mjs",
     "test:phase06": "node --test tests/phase06.test.mjs"
   },
   "dependencies": {

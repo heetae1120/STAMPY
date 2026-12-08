@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { audit, notify, one } from './records.mjs';
 import { reviewer } from './campaigns.mjs';
 import { requirePermission } from './admin-permissions.mjs';
-import { choice, integer, invalid, requireThat, text, yes } from './validation.mjs';
+import { choice, integer, invalid, requireThat, text, uuid, yes } from './validation.mjs';
 
 // Reward core: the catalog, inventory and redemptions write real stamp_ledger rows. A redemption debits the
 // ledger and reserves stock in one transaction; cancelling or rejecting it writes exactly one refund row and
@@ -69,7 +69,7 @@ export async function myRedemptions(tx, actor) {
 }
 
 async function closeRedemption(tx, actor, id, status, note) {
-  const r = (await tx.query('SELECT * FROM reward_redemptions WHERE id=$1 FOR UPDATE', [id])).rows[0];
+  const r = (await tx.query('SELECT * FROM reward_redemptions WHERE id=$1 FOR UPDATE', [uuid(id)])).rows[0];
   requireThat(r, '교환 내역을 찾을 수 없어요.', 404, 'NOT_FOUND');
   if (r.status === status) return r;
   requireThat(r.status === 'requested', '이미 처리된 교환이에요.', 409, 'INVALID_STATE');
