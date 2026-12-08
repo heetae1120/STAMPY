@@ -14,6 +14,16 @@ export const identities = [
   { id: 'active-business', nickname: '캠페인 진행 사업자', role: 'business', org: 'active-shop' },
   { id: 'operator', nickname: '운영자', role: 'admin' },
 ];
+// Phase 06: development-only admin accounts, one per admin role. The 'operator' account is the bootstrap SUPER_ADMIN.
+export const adminIdentities = [
+  { id: 'ops-manager', nickname: '운영 총괄 (개발)', role: 'admin', adminRole: 'OPERATIONS_MANAGER' },
+  { id: 'campaign-admin', nickname: '캠페인 담당 (개발)', role: 'admin', adminRole: 'CAMPAIGN_MANAGER' },
+  { id: 'review-admin', nickname: '리뷰 검수 담당 (개발)', role: 'admin', adminRole: 'REVIEW_MANAGER' },
+  { id: 'reward-admin', nickname: '리워드 담당 (개발)', role: 'admin', adminRole: 'REWARD_MANAGER' },
+  { id: 'support-admin', nickname: '고객지원 담당 (개발)', role: 'admin', adminRole: 'SUPPORT_MANAGER' },
+  { id: 'content-admin', nickname: '콘텐츠 담당 (개발)', role: 'admin', adminRole: 'CONTENT_MANAGER' },
+  { id: 'analyst', nickname: '분석 담당 (개발)', role: 'admin', adminRole: 'ANALYST' },
+];
 
 export async function openDatabase(location) {
   if (location !== 'memory://') await mkdir(dirname(resolve(location)), { recursive: true });
@@ -50,6 +60,17 @@ export async function seed(db) {
       if (account.org) await tx.query('INSERT INTO memberships VALUES($1,$2) ON CONFLICT DO NOTHING', [account.id, account.org]);
       if (account.role === 'reviewer') await tx.query('INSERT INTO stamp_wallets VALUES($1) ON CONFLICT DO NOTHING', [account.id]);
     }
+    // seed() also runs against older schemas in the upgrade test; admin roles exist from migration 004.
+    const hasAdminRoles = (await tx.query("SELECT to_regclass('admin_role_assignments') IS NOT NULL AS ok")).rows[0].ok;
+    for (const account of hasAdminRoles ? adminIdentities : []) {
+      const created = await tx.query('INSERT INTO accounts(id,nickname) VALUES($1,$2) ON CONFLICT DO NOTHING RETURNING id', [account.id, account.nickname]);
+      await tx.query('INSERT INTO account_roles VALUES($1,$2) ON CONFLICT DO NOTHING', [account.id, account.role]);
+      // Only a freshly created account receives its default role, so later revocations by a SUPER_ADMIN survive restarts.
+      if (created.rows.length) await tx.query('INSERT INTO admin_role_assignments(account_id,role_id) VALUES($1,$2) ON CONFLICT DO NOTHING', [account.id, account.adminRole]);
+    }
+    // Bootstrap: a database without any SUPER_ADMIN gives the development operator that role.
+    const supers = hasAdminRoles ? await tx.query("SELECT 1 FROM admin_role_assignments WHERE role_id='SUPER_ADMIN' LIMIT 1") : { rows: [1] };
+    if (!supers.rows.length) await tx.query("INSERT INTO admin_role_assignments(account_id,role_id) VALUES('operator','SUPER_ADMIN') ON CONFLICT DO NOTHING");
     for (const sticker of STICKERS) await tx.query('INSERT INTO sticker_defs VALUES($1) ON CONFLICT DO NOTHING', [sticker.id]);
   });
 }

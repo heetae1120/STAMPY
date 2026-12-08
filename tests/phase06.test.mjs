@@ -1,0 +1,112 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { openDatabase, seed, adminIdentities } from '../server/db.mjs';
+import { createAppServer } from '../server/http.mjs';
+import { PERMISSIONS } from '../server/admin-permissions.mjs';
+
+// Starts an isolated in-memory server and returns a request helper bound to named cookie jars.
+async function start(t){
+ const db=await openDatabase('memory://');
+ const errors=[];
+ const base=Date.now();
+ const at=h=>new Date(base+h*3600000).toISOString();
+ const clock={now:new Date(at(0))};
+ const server=createAppServer(db,{mode:'test',clock:()=>clock.now,reportError:e=>errors.push(e.message)});
+ t.after(async()=>{if(server.listening)await new Promise(resolve=>server.close(resolve));await db.close();});
+ await seed(db);
+ await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+ const origin='http://127.0.0.1:'+server.address().port;
+ const cookies=new Map();
+ async function request(who,path,body,status=200,method=body===undefined?'GET':'POST'){
+   const response=await fetch(origin+'/api/v1'+path,{method,headers:{
+     ...(cookies.has(who)?{cookie:cookies.get(who)}:{}),...(body===undefined?{}:{origin,'content-type':'application/json'}),
+   },body:body===undefined?undefined:JSON.stringify(body)});
+   const text=await response.text();
+   const json=response.headers.get('content-type')?.startsWith('application/json')?JSON.parse(text):{data:text};
+   assert.equal(response.status,status,method+' '+path+' '+text.slice(0,400)+' '+errors.join(' '));
+   if(response.headers.has('set-cookie'))cookies.set(who,response.headers.get('set-cookie').split(';')[0]);
+   return json.data??json.error;
+ }
+ const login=async map=>{for(const [who,id] of Object.entries(map))await request(who,'/dev/session',{id});};
+ const draft=(over={})=>({organization_id:'active-shop',title:'Phase 06 운영 테스트',kind:'visit',brand:'가상 브랜드',venue:'가상 매장',region:'서울',
+   category:'cafe',quota:2,channels:['blog'],sticker_id:'st-cup',stamps:3,image:'',gallery:[],offer:'테스트 메뉴',benefit:'테스트 체험',
+   eligibility:[],conditions:[],mission:['체험 과정 설명'],keywords:[],notices:[],recruit_start:at(1),recruit_end:at(6),
+   announce_at:at(7),experience_start:at(8),experience_end:at(14),review_due:at(48),
+   visit:{address:'가상 주소',latitude:37.51,longitude:127.03,naverUrl:'',hours:'11:00~18:00',reservation:true,companions:1,
+     excludedDays:[],menu:'테스트 메뉴',extraCost:'없음'},...over});
+ return {db,request,login,at,clock,errors,draft};
+}
+
+// Moves a campaign through review, recruiting and selection to an approved review, using the existing APIs.
+export async function approvedReview(ctx,reviewer='rookie'){
+ const {request,at,clock,draft}=ctx;
+ const move=(c,state)=>request('ops','/manage/campaigns/'+c.id+'/state',{state,version:c.version,reason:'Phase 06 시나리오'});
+ let c=await request('ops','/manage/campaigns',draft());
+ for(const s of ['pending','approved','scheduled'])c=await move(c,s);
+ clock.now=new Date(at(2));
+ const a=await request(reviewer,'/campaigns/'+c.id+'/applications',{agree:true,channel:'blog',channelUrl:'https://blog.example.test/'+reviewer,
+   message:'신청',plan:'계획',availability:'주말'});
+ clock.now=new Date(at(6.5));
+ c=(await request('ops','/manage/campaigns/'+c.id)).campaign;
+ c=await move(c,'selecting');
+ await request('ops','/manage/campaigns/'+c.id+'/selection',{ids:[a.id],status:'selected',reason:'선정'});
+ c=await move(c,'experiencing');
+ clock.now=new Date(at(9));
+ await request('ops','/manage/applications/'+a.id+'/experience',{action:'scheduled',scheduledAt:at(10),reason:'일정'});
+ await request('ops','/manage/applications/'+a.id+'/experience',{action:'completed',reason:'방문 완료'});
+ const review=await request(reviewer,'/me/applications/'+a.id+'/review',{channel:'blog',url:'https://blog.example.test/post',
+   additional:[],message:'',missions:[0],disclosed:true,experienced:true});
+ return {campaign:c,application:a,review};
+}
+
+test('06-A roles, server-side permission guard and dashboard',async t=>{
+ const ctx=await start(t);
+ const {db,request,login}=ctx;
+ assert.throws(()=>createAppServer(db,{mode:'production'}),/restricted/);
+ const roles=(await db.query('SELECT id,permissions FROM admin_roles')).rows;
+ assert.equal(roles.length,8);
+ for(const role of roles)for(const p of role.permissions)assert(p in PERMISSIONS,role.id+' has unknown permission '+p);
+ assert.deepEqual((await request(null,'/dev/admin-identities')).map(a=>a.adminRole).sort(),adminIdentities.map(a=>a.adminRole).sort());
+ await login({ops:'operator',analyst:'analyst',content:'content-admin',review:'review-admin',reward:'reward-admin',rookie:'rookie',owner:'active-business'});
+ const session=await request('ops','/admin/console/session');
+ assert.deepEqual(session.roles.map(r=>r.id),['SUPER_ADMIN']);
+ assert.equal(session.permissions.length,Object.keys(PERMISSIONS).length);
+ // Non-admin roles never reach the console.
+ await request('rookie','/admin/console/dashboard',undefined,403);
+ await request('owner','/admin/console/dashboard',undefined,403);
+ await request(null,'/admin/console/dashboard',undefined,401);
+ // Legacy admin routes now honour granular permissions.
+ await request('analyst','/manage/campaigns');
+ await request('analyst','/manage/campaigns',ctx.draft(),403);
+ await request('content','/manage/campaigns',undefined,403);
+ await request('content','/admin/stamps/adjust',{accountId:'rookie',amount:1,reason:'권한 없음'},403);
+ await request('reward','/admin/stamps/adjust',{accountId:'rookie',amount:1,reason:'리워드 담당 보정'});
+ await request('review','/admin/reviewer-policy/recommendation/default',{category:1},403,'PATCH');
+ await request('analyst','/admin/business-inquiries',undefined,403);
+ // An admin account whose roles were all removed is denied everywhere (default deny).
+ await db.query("DELETE FROM admin_role_assignments WHERE account_id='analyst'");
+ await request('analyst','/manage/campaigns',undefined,403);
+ await request('analyst','/admin/console/session',undefined,403);
+ // Dashboard numbers come from the database and only include permitted sections.
+ const {review}=await approvedReview(ctx);
+ const before=await request('ops','/admin/console/dashboard?period=7d');
+ assert.equal(before.sections.reviews.awaiting_moderation,1);
+ assert.equal(before.sections.campaigns.byState.experiencing,1);
+ assert.equal(before.sections.stamps.other_movements_in_period,1);
+ await request('ops','/admin/reviews/'+review.id+'/decision',{decision:'approved',revision:1,experienced:true,mission:true,disclosed:true});
+ const after=await request('ops','/admin/console/dashboard?period=7d');
+ assert.equal(after.sections.reviews.awaiting_moderation,0);
+ assert.equal(after.sections.reviews.approved_in_period,1);
+ assert.equal(after.sections.stamps.awarded_in_period,3);
+ assert.equal(after.sections.stamps.outstanding_balance,4);
+ assert(after.recent.some(e=>e.action==='review.decision'));
+ assert(!JSON.stringify(after).match(/revenue|roas|매출/i));
+ await request('ops','/admin/console/dashboard?period=1y',undefined,422);
+ const content=await request('content','/admin/console/dashboard');
+ assert.deepEqual(Object.keys(content.sections),[]);
+ assert.equal(content.recent,null);
+ // Audit events and the stamp ledger are append-only at the database level.
+ await assert.rejects(db.query('UPDATE audit_events SET reason=$1',['변조']),/append-only/);
+ await assert.rejects(db.query('DELETE FROM stamp_ledger'),/append-only/);
+ await assert.rejects(db.query('TRUNCATE audit_events'),/append-only/);
+});
