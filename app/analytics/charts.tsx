@@ -6,7 +6,7 @@ import type { ReactNode } from 'react';
 export interface MetricDef {id:string;name:string;unit:'percent'|'ratio';description:string;numerator:string;denominator:string;includes:string;excludes:string}
 export interface Comparison {current:number|null;previous:number|null;delta:number|null;pct:number|null;pp:number|null}
 export interface Period {preset:string;label:string;start:string|null;end:string;text:string;partial:boolean;days:number|null;previous:null|{start:string;end:string;text:string}}
-export interface TrendSeries {id:string;label:string;points:{bucket:string;value:number}[]}
+export interface TrendSeries {id:string;label:string;suffix?:string;points:{bucket:string;value:number}[]}
 export interface Trends {unit:'day'|'week'|'month';series:TrendSeries[]}
 export interface ChannelRow {channel:string;valid:number;selected:number;submitted:number;approved:number;approved_contents:number}
 
@@ -69,17 +69,18 @@ export function TrendCharts({trends}:{trends:Trends}){
  return <div className="an-multiples">{trends.series.map(s=><Columns key={s.id} series={s} unit={unit}/>)}</div>;
 }
 function Columns({series,unit}:{series:TrendSeries;unit:string}){
+ const sx=series.suffix??'건';
  const total=series.points.reduce((n,p)=>n+p.value,0), max=Math.max(1,...series.points.map(p=>p.value));
  const w=280,h=96,n=Math.max(1,series.points.length),gap=n>40?0:2,bw=Math.min(32,Math.max(1,(w-gap*(n-1))/n));
  return <figure className="an-trend">
    <figcaption><span>{series.label}</span><strong>{total.toLocaleString('ko-KR')}</strong></figcaption>
-   <svg viewBox={`0 0 ${w} ${h+1}`} role="img" aria-label={`${series.label} ${unit}별 건수, 합계 ${total}건, 최대 ${max}건`}>
+   <svg viewBox={`0 0 ${w} ${h+1}`} role="img" aria-label={`${series.label} ${unit}별 건수, 합계 ${total}${sx}, 최대 ${max}${sx}`}>
      <line x1="0" x2={w} y1={h+.5} y2={h+.5} className="an-axis"/>
      {series.points.map((p,i)=>{const bh=p.value?Math.max(2,p.value/max*(h-4)):0;return <rect key={p.bucket} x={i*(bw+gap)} y={h-bh} width={bw} height={bh} rx={bw>6?2:0}>
-       <title>{p.bucket} · {p.value}건</title></rect>;})}
+       <title>{p.bucket} · {p.value}{sx}</title></rect>;})}
    </svg>
-   <p className="an-trend-range"><span>{series.points[0]?.bucket}</span><span>최대 {max}건</span><span>{series.points[series.points.length-1]?.bucket}</span></p>
-   <details><summary>표로 보기</summary><table><thead><tr><th scope="col">{unit} 시작</th><th scope="col">건수</th></tr></thead>
+   <p className="an-trend-range"><span>{series.points[0]?.bucket}</span><span>최대 {max}{sx}</span><span>{series.points[series.points.length-1]?.bucket}</span></p>
+   <details><summary>표로 보기</summary><table><thead><tr><th scope="col">{unit} 시작</th><th scope="col">{sx==='건'?'건수':'수량'}</th></tr></thead>
      <tbody>{series.points.filter(p=>p.value).map(p=><tr key={p.bucket}><td>{p.bucket}</td><td>{p.value}</td></tr>)}</tbody></table>
      {!total&&<p>이 기간에 기록된 이벤트가 없어요.</p>}</details>
  </figure>;

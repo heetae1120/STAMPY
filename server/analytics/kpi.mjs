@@ -22,13 +22,13 @@ export const METRICS = [
     includes: '현재 selected 상태', excludes: '선정 후 취소된 신청', basis: 'cohort', visibility: [B, A] },
   { id: 'selection_rate', name: '선정율', unit: 'percent', numerator: 'selected', denominator: 'valid',
     description: '유효 신청자 중 선정된 비율', source: 'applications.status',
-    includes: '유효 신청자', excludes: '취소 신청', basis: 'cohort', visibility: [B, A] },
+    includes: '유효 신청자', excludes: '취소 신청', basis: 'cohort', visibility: [B, R, A] },
   { id: 'experience_rate', name: '체험 완료율', unit: 'percent', numerator: 'experienced', denominator: 'obligated',
     description: '체험 이행 대상 선정자 중 체험(방문·수령·원고 확인)을 완료한 비율', source: 'operations.state',
-    includes: "operations.state='completed'", excludes: '운영자가 활동 예외로 기록한 선정자(reviewer_activity_exceptions)', basis: 'cohort', visibility: [B, A] },
+    includes: "operations.state='completed'", excludes: '운영자가 활동 예외로 기록한 선정자(reviewer_activity_exceptions)', basis: 'cohort', visibility: [B, R, A] },
   { id: 'submission_rate', name: '리뷰 제출율', unit: 'percent', numerator: 'submitted', denominator: 'review_obligated',
     description: '체험을 완료해 리뷰 의무가 생긴 인원 중 리뷰를 1회 이상 제출한 비율', source: 'reviews, review_submissions',
-    includes: '1차 이상 제출', excludes: '체험 미완료자, 활동 예외', basis: 'cohort', visibility: [B, A] },
+    includes: '1차 이상 제출', excludes: '체험 미완료자, 활동 예외', basis: 'cohort', visibility: [B, R, A] },
   { id: 'approval_rate', name: '리뷰 승인율', unit: 'percent', numerator: 'approved', denominator: 'submitted',
     description: '제출된 리뷰 제출물 중 최종 승인된 비율. 검수 대기·보완 중인 제출물도 분모에 포함', source: 'reviews.status',
     includes: '최종 상태 approved', excludes: '재제출 횟수(한 리뷰는 1건)', basis: 'cohort', visibility: [B, A] },
@@ -55,8 +55,10 @@ export const COUNT_LABELS = {
 };
 
 // One row per application with only the fields the metrics need (no reviewer identity or contact data).
+// Pass campaign ids, or { reviewer } for one reviewer's own applications.
 export async function applicationRows(tx, campaignIds) {
-  if (!campaignIds.length) return [];
+  const own = !Array.isArray(campaignIds);
+  if (!own && !campaignIds.length) return [];
   return (await tx.query(`SELECT a.campaign_id, a.channel, a.status, a.created_at, a.selected_at,
       x.application_id IS NOT NULL AS excepted,
       EXISTS(SELECT 1 FROM audit_events e WHERE e.action='application.decision' AND e.target=a.id::text AND e.changes->>'from'='selected') AS was_selected,
@@ -67,14 +69,14 @@ export async function applicationRows(tx, campaignIds) {
       (SELECT count(*)::int FROM review_decisions d WHERE d.review_id=r.id AND d.decision='changes') AS changes_n,
       (SELECT count(*)::int FROM review_submissions s WHERE s.review_id=r.id) AS versions,
       CASE WHEN r.status='approved' THEN 1 + COALESCE(jsonb_array_length(sl.content->'additional'),0) ELSE 0 END AS urls,
-      c.experience_end, c.review_due
+      c.experience_end, c.review_due${own ? `, c.title, c.kind, c.category, c.details->>'brand' AS brand, sl.content AS approved_content` : ''}
     FROM applications a JOIN campaigns c ON c.id=a.campaign_id
     LEFT JOIN reviewer_activity_exceptions x ON x.application_id=a.id
     LEFT JOIN operations o ON o.application_id=a.id
     LEFT JOIN reviews r ON r.application_id=a.id
     LEFT JOIN review_submissions s1 ON s1.review_id=r.id AND s1.revision=1
     LEFT JOIN review_submissions sl ON sl.review_id=r.id AND sl.revision=r.revision
-    WHERE a.campaign_id=ANY($1::uuid[])`, [campaignIds])).rows;
+    WHERE ${own ? 'a.reviewer_id=$1' : 'a.campaign_id=ANY($1::uuid[])'}`, [own ? campaignIds.reviewer : campaignIds])).rows;
 }
 
 const ms = v => v == null ? null : new Date(v).getTime();

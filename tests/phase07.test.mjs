@@ -276,3 +276,53 @@ test('07-C business analytics: org-scoped dashboard, detail, comparison, costs a
   for (let i = 0; i < 28; i++) await request('owner', '/business/analytics/export?dataset=channels&period=all');
   assert.equal((await raw('owner', '/business/analytics/export?dataset=channels&period=all')).status, 429);
 });
+
+test('07-D reviewer analytics: own records only, stamp sources, monthly report and CSV', async t => {
+  const ctx = await start(t);
+  const { request, raw, login, at, clock } = ctx;
+  await login({ ops: 'operator', reward: 'reward-admin', rookie: 'rookie', active: 'active', excellent: 'excellent', owner: 'active-business' });
+  await standardCampaign(ctx);
+  clock.now = new Date(at(40));
+  assert.equal((await raw(null, '/reviewer/analytics')).status, 401);
+  assert.equal((await raw('owner', '/reviewer/analytics')).status, 403);
+  assert.equal((await raw('ops', '/reviewer/analytics')).status, 403);
+
+  await request('reward', '/admin/console/stamps/adjust', { accountId: 'rookie', amount: 10, reason: '테스트 지급', idempotencyKey: 'grant-rookie-07d' });
+  await request('reward', '/admin/console/rewards', { id: 'pen', name: '펜', description: '', cost: 4, perAccountLimit: null, active: true, reason: '등록' });
+  await request('reward', '/admin/console/rewards/pen/stock', { delta: 5, reason: '입고', idempotencyKey: 'pen-stock-0001' });
+  const r1 = await request('rookie', '/reviewer/rewards/pen/redeem', { idempotencyKey: 'pen-redeem-001' });
+  await request('rookie', '/reviewer/rewards/pen/redeem', { idempotencyKey: 'pen-redeem-002' });
+  await request('rookie', '/reviewer/redemptions/' + r1.id + '/cancel', {});
+
+  const mine = await request('rookie', '/reviewer/analytics?period=all');
+  assert.deepEqual(mine.metrics.map(m => m.id), ['selection_rate', 'experience_rate', 'submission_rate', 'on_time_rate']);
+  assert.deepEqual(mine.rates, { selection_rate: 100, experience_rate: 100, submission_rate: 100, on_time_rate: 100 });
+  assert.equal(mine.counts.approved_contents, 2);
+  assert.equal(mine.counts.changes_requests, 1);
+  assert.deepEqual(mine.stamps.all, { earn: 3, spend: -8, refund: 4, adjust: 10, legacy_adjust: 0, expire: 0 });
+  assert.equal(mine.stamps.balance, 9);
+  assert.equal(mine.stickers.total, 1);
+  assert.equal(mine.monthly.length, 12);
+  const month = mine.monthly.find(m => m.stampsEarned === 3);
+  assert.deepEqual([month.applications, month.approvals, month.stampsSpent, month.stampsRefunded, month.stampsAdjusted, month.stickers], [1, 1, 8, 4, 10, 1]);
+  const report = await request('rookie', '/reviewer/analytics?period=all&month=' + month.month);
+  assert.equal(report.report.approved.length, 1);
+  assert.equal(report.report.approved[0].links.length, 2);
+  assert.equal((await raw('rookie', '/reviewer/analytics?month=2026-13')).status, 422);
+  const body = JSON.stringify(mine);
+  for (const leak of ['active', 'excellent', 'organization_id', 'reviewer_id']) assert(!body.includes('"' + leak), 'leaks ' + leak);
+
+  const other = await request('active', '/reviewer/analytics?period=all');
+  assert.equal(other.rates.experience_rate, 0);
+  assert.equal(other.rates.submission_rate, null);
+  assert.equal(other.stamps.balance, 0);
+  const excellent = await request('excellent', '/reviewer/analytics?period=all');
+  assert.equal(excellent.rates.selection_rate, null, 'cancelled applications are not valid applications');
+
+  const stamps = await request('rookie', '/reviewer/analytics/export?type=stamps');
+  assert.equal(stamps.rows, 5);
+  assert(stamps.csv.startsWith('﻿"일시"'));
+  assert.equal((await request('rookie', '/reviewer/analytics/export?type=contents')).rows, 2);
+  assert.equal((await request('rookie', '/reviewer/analytics/export?type=activity')).rows, 12);
+  assert.equal((await raw('rookie', '/reviewer/analytics/export?type=all')).status, 422);
+});

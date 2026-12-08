@@ -12,6 +12,7 @@ import Calendar from './Calendar';
 import { ActivityDetail, ActivityList } from './Activity';
 import { BookmarkPage, Recommendations } from './Discovery';
 import { NoticeLink, Notifications, Support } from './Inbox';
+import { ReviewerAnalytics } from './Analytics';
 import { RewardDetail, RewardShop, Redemptions } from './Rewards';
 import { stage, type ReviewerData, type SavedCampaign, type Stats } from './model';
 
@@ -36,7 +37,7 @@ function MetricGroups({stats:s}:{stats:Stats}){
     </section>)}</div>
  </>;
 }
-function StatsPage({data}:{data:ReviewerData}){
+function StatsPage({data,query}:{data:ReviewerData;query:URLSearchParams}){
  const {stats:s,growth:g,profile:p}=data;
  return <><h1>활동 통계와 포트폴리오</h1><p>이 화면은 내 활동 기록이에요. 프로필 공개 범위는 <Link to="/my/profile">프로필 설정</Link>에서 바꿀 수 있어요.</p>
    <section className="card p2-panel"><h2>{p.nickname} · LV.{g.rank.level} {g.rank.name}</h2><p>{g.rank.benefits}</p><Next data={data}/>
@@ -45,6 +46,7 @@ function StatsPage({data}:{data:ReviewerData}){
      </li>)}</ul>{g.history.length?<ul>{g.history.map(h=><li key={h.id}>{displayTime(h.changed_at)} · LV.{h.old_level} → LV.{h.new_level}</li>)}</ul>:<p>아직 등급 변경 이력이 없어요.</p>}</details>
    </section>
    <MetricGroups stats={s}/>
+   <ReviewerAnalytics query={query}/>
    <section className="rv-section"><h2>승인 콘텐츠와 참여 브랜드</h2>{s.completedRows.length?<ul className="rv-list">{s.completedRows.map(c=><li key={c.id}>
      <strong>{c.title}</strong><p>{c.brand} · {categoryName(c.category)} · {kinds[c.kind]} · {channels[c.channel as keyof typeof channels]} · {displayTime(c.date)}</p>
      {c.links.map((url,i)=><a key={i} href={url} target="_blank" rel="noopener noreferrer">콘텐츠 {i+1} 열기 </a>)}
@@ -113,7 +115,7 @@ export default function Workspace({path,query,revision,refresh}:{path:string;que
    path==='/my/redemptions'?<Redemptions revision={revision} refresh={refresh}/>:
    <DataState state={dashboard} retry={refresh}>{data=>{
      if(path==='/my/profile')return <Profile profile={data.profile} refresh={refresh}/>;
-     if(path==='/my/stats')return <StatsPage data={data}/>;
+     if(path==='/my/stats')return <StatsPage data={data} query={query}/>;
      if(path==='/my/notifications')return <Notifications query={query} revision={revision} refresh={refresh} profile={data.profile}/>;
      if(path==='/my/stickerbook')return <Stickers data={data}/>;
      if(path==='/my/stamps')return <><h1>스탬프 {data.balance}개</h1><LedgerList rows={data.ledger}/></>;

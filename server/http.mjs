@@ -14,6 +14,7 @@ import { one } from './records.mjs';
 import { registerReviewerRoutes } from './reviewer.mjs';
 import { registerBusinessRoutes } from './business.mjs';
 import { registerBusinessAnalyticsRoutes } from './analytics/business.mjs';
+import { registerReviewerAnalyticsRoutes } from './analytics/reviewer.mjs';
 import { STICKERS } from '../app/data/catalog.ts';
 
 const hash=token=>createHash('sha256').update(token).digest('hex');
@@ -92,6 +93,7 @@ route('GET',/^\/admin\/overview$/,({tx,actor,now})=>overview(tx,actor,now));
 
 registerBusinessRoutes(route);
 registerBusinessAnalyticsRoutes(route);
+registerReviewerAnalyticsRoutes(route);
 registerReviewerRoutes(route);
 registerAdminConsoleRoutes(route);
 
