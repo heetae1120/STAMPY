@@ -16,9 +16,11 @@ export async function start(t, { base = Date.now() } = {}) {
   const origin = 'http://127.0.0.1:' + server.address().port;
   const cookies = new Map();
   async function raw(who, path, body, method = body === undefined ? 'GET' : 'POST') {
-    const response = await fetch(origin + '/api/v1' + path, { method, headers: {
+    const send = () => fetch(origin + '/api/v1' + path, { method, headers: {
       ...(cookies.has(who) ? { cookie: cookies.get(who) } : {}), ...(body === undefined ? {} : { origin, 'content-type': 'application/json' }),
     }, body: body === undefined ? undefined : JSON.stringify(body) });
+    // A kept-alive socket the server closed after a long idle gap (bulk data set-up) resets once; a GET is safe to resend.
+    const response = await send().catch(e => method === 'GET' && e.cause?.code === 'ECONNRESET' ? send() : Promise.reject(e));
     const type = response.headers.get('content-type') || '';
     const bytes = Buffer.from(await response.arrayBuffer());
     const text = type.startsWith('application/pdf') ? '' : bytes.toString('utf8');
@@ -38,7 +40,7 @@ export async function start(t, { base = Date.now() } = {}) {
     announce_at: at(7), experience_start: at(8), experience_end: at(14), review_due: at(48),
     visit: { address: '가상 주소', latitude: 37.51, longitude: 127.03, naverUrl: '', hours: '11:00~18:00', reservation: true, companions: 1,
       excludedDays: [], menu: '테스트 메뉴', extraCost: '없음' }, ...over });
-  return { db, raw, request, login, at, clock, errors, draft };
+  return { db, raw, request, login, at, clock, errors, draft, origin };
 }
 
 // Runs one campaign through the real APIs:

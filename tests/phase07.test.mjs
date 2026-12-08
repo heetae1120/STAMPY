@@ -574,3 +574,79 @@ test('07-F reports: snapshots, real PDF, CSV, org isolation, limits, recommendat
   assert.equal(log[0].campaign_id, clone.id);
   assert.equal(log[0].target, id);
 });
+
+test('07-G access sweep: every analytics and report route by role and organization', async t => {
+  const ctx = await start(t);
+  const { request, raw, login, at, clock, db } = ctx;
+  await login({ ops: 'operator', analyst: 'analyst', rookie: 'rookie', active: 'active', excellent: 'excellent', owner: 'active-business', other: 'new-business' });
+  const { campaign } = await standardCampaign(ctx);
+  const second = await standardCampaign(ctx, {}, 100);
+  clock.now = new Date(at(140));
+  const id = campaign.id, id2 = second.campaign.id;
+  const report = await request('owner', '/business/report-files', { kind: 'interim', campaignIds: [id] });
+  const cost = n => ({ category: 'other', basis: 'actual', amount: 1000, idempotencyKey: 'sweep-cost-' + n });
+
+  // [method, path, body, owner status, other-organization status]
+  const business = [
+    ['GET', '/business/analytics?period=all', undefined, 200, 200],
+    ['GET', '/business/analytics/compare?ids=' + id + ',' + id2, undefined, 200, 404],
+    ['GET', '/business/analytics/export?dataset=campaigns&period=all', undefined, 200, 200],
+    ['GET', '/business/analytics/export?dataset=contents&campaign_id=' + id, undefined, 200, 404],
+    ['GET', '/business/analytics/campaigns/' + id, undefined, 200, 404],
+    ['POST', '/business/campaigns/' + id + '/costs', 'cost', 200, 404],
+    ['GET', '/business/report-files', undefined, 200, 200],
+    ['POST', '/business/report-files', { kind: 'interim', campaignIds: [id] }, 200, 404],
+    ['GET', '/business/report-files/' + report.id, undefined, 200, 404],
+    ['GET', '/business/report-files/' + report.id + '/csv', undefined, 200, 404],
+    ['GET', '/business/report-files/' + report.id + '/pdf', undefined, null, 404],
+  ];
+  let n = 0;
+  for (const [method, path, body] of business) {
+    const b = body === 'cost' ? cost(n++) : body;
+    assert.equal((await raw(null, path, b, method)).status, 401, 'anonymous ' + method + ' ' + path);
+    assert.equal((await raw('rookie', path, b, method)).status, 403, 'reviewer ' + method + ' ' + path);
+    assert.equal((await raw('ops', path, b, method)).status, 403, 'admin ' + method + ' ' + path);
+  }
+  for (const [method, path, body, own, other] of business) {
+    const theirs = await raw('other', path, body === 'cost' ? cost(n++) : body, method);
+    assert.equal(theirs.status, other, 'other org ' + method + ' ' + path + ' ' + theirs.text.slice(0, 120));
+    if (other === 200 && method === 'GET') {
+      const text = theirs.text;
+      assert(!text.includes(id) && !text.includes(report.id), 'other org sees nothing of ' + path);
+    }
+    if (own !== null) assert.equal((await raw('owner', path, body === 'cost' ? cost(n++) : body, method)).status, own, 'owner ' + method + ' ' + path);
+  }
+
+  // Reviewer routes: only reviewers, and only their own records.
+  for (const path of ['/reviewer/analytics?period=all', '/reviewer/analytics/export?type=activity']) {
+    assert.equal((await raw(null, path)).status, 401);
+    assert.equal((await raw('owner', path)).status, 403);
+    assert.equal((await raw('ops', path)).status, 403);
+  }
+  const rookie = await request('rookie', '/reviewer/analytics?period=all');
+  const active = await request('active', '/reviewer/analytics?period=all');
+  const excellent = await request('excellent', '/reviewer/analytics?period=all');
+  assert.equal(rookie.counts.approved, 2);
+  assert.equal(active.counts.approved, 0);
+  assert.equal(excellent.counts.selected, 0);
+  for (const [who, data] of [['rookie', rookie], ['active', active], ['excellent', excellent]]) {
+    const text = JSON.stringify(data);
+    for (const otherId of ['rookie', 'active', 'excellent'].filter(x => x !== who)) assert(!text.includes('"' + otherId + '"'), who + ' sees ' + otherId);
+  }
+  assert(!JSON.stringify(active).includes('blog.example.test/post'), 'another reviewer\'s content URL is not visible');
+
+  // Admin analytics routes reject non-admins inside the handler as well as at the guard.
+  for (const [method, path, body] of [['GET', '/admin/console/analytics?section=growth'], ['GET', '/admin/console/analytics/export?section=growth'],
+    ['GET', '/admin/console/reports'], ['POST', '/admin/console/costs', {}], ['PATCH', '/admin/console/budgets/2026-12', {}]]) {
+    assert.equal((await raw(null, path, body, method)).status, 401, path);
+    for (const who of ['rookie', 'owner']) assert.equal((await raw(who, path, body, method)).status, 403, who + ' ' + path);
+  }
+  // Analysts read analytics but not internal costs.
+  const growth = await request('analyst', '/admin/console/analytics?section=growth');
+  assert.equal(growth.canCost, false);
+  assert.equal((await raw('analyst', '/admin/console/analytics?section=costs')).status, 403);
+
+  // Nothing above wrote through a denied request.
+  assert.equal((await db.query('SELECT count(*)::int AS n FROM campaign_cost_records')).rows[0].n, 1);
+  assert.equal((await db.query('SELECT count(*)::int AS n FROM generated_reports')).rows[0].n, 2);
+});

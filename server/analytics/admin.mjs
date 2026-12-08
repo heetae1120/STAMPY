@@ -112,10 +112,13 @@ async function segments(tx, period, now) {
 async function content(tx, period) {
   const rows = (await tx.query(`SELECT a.channel, r.revision, s.content,
       (SELECT max(d.created_at) FROM review_decisions d WHERE d.review_id=r.id AND d.decision='approved') AS approved_at,
-      (SELECT min(x.submitted_at) FROM review_submissions x WHERE x.review_id=r.id) AS first_submitted
+      s1.submitted_at AS first_submitted
     FROM reviews r JOIN applications a ON a.id=r.application_id JOIN review_submissions s ON s.review_id=r.id AND s.revision=r.revision
+    LEFT JOIN review_submissions s1 ON s1.review_id=r.id AND s1.revision=1
     WHERE r.status='approved'`)).rows.filter(r => inRange(r.approved_at, period));
-  const decisions = (await tx.query('SELECT decision, created_at FROM review_decisions')).rows.filter(d => inRange(d.created_at, period));
+  const decisions = (await tx.query(`SELECT decision, count(*)::int AS n FROM review_decisions
+    WHERE ($1::timestamptz IS NULL OR created_at >= $1) AND created_at < $2 GROUP BY decision`, [period.start, period.end])).rows;
+  const decided = k => decisions.find(d => d.decision === k)?.n || 0;
   const channels = new Map();
   for (const r of rows) {
     const c = channels.get(r.channel) || { channel: r.channel, reviews: 0, urls: 0 };
@@ -126,8 +129,7 @@ async function content(tx, period) {
   const waits = rows.filter(r => r.first_submitted && Date.parse(r.approved_at) >= Date.parse(r.first_submitted)).map(r => hoursBetween(r.first_submitted, r.approved_at));
   return { approvedReviews: rows.length, approvedUrls: [...channels.values()].reduce((s, c) => s + c.urls, 0),
     byChannel: [...channels.values()].sort((a, b) => b.urls - a.urls),
-    decisions: { approved: decisions.filter(d => d.decision === 'approved').length, changes: decisions.filter(d => d.decision === 'changes').length,
-      rejected: decisions.filter(d => d.decision === 'rejected').length },
+    decisions: { approved: decided('approved'), changes: decided('changes'), rejected: decided('rejected') },
     firstPassRate: rows.length ? firstPass / rows.length * 100 : null, averageRevisions: rows.length ? rows.reduce((s, r) => s + r.revision, 0) / rows.length : null,
     submissionToApprovalHours: avg(waits),
     note: '기간 안에 승인된 리뷰 기준이에요. 한 리뷰의 재제출은 1건으로, URL은 따로 세요. 조회 수는 수집하지 않아요.' };
@@ -218,7 +220,7 @@ async function operations(tx, now) {
     AND e.action='application.decision' GROUP BY c.id`)).rows.filter(r => Date.parse(r.first) >= Date.parse(r.recruit_end)).map(r => hoursBetween(r.recruit_end, r.first));
   const redemptions = await one(tx, `SELECT count(*)::int AS n, min(created_at) AS oldest FROM reward_redemptions WHERE status='requested'`);
   return { moderation: { decisions: decided.length, averageHours: avg(decided), waiting: waiting.length,
-      oldestWaitingHours: waiting.length ? Math.max(...waiting.map(r => hoursBetween(r.submitted_at, now))) : null },
+      oldestWaitingHours: waiting.length ? waiting.reduce((m, r) => Math.max(m, hoursBetween(r.submitted_at, now)), -Infinity) : null },
     selection: { campaigns: selection.length, averageHoursAfterRecruitEnd: avg(selection) },
     support: { openReviewerCases: cases.open, oldestCaseHours: cases.oldest ? hoursBetween(cases.oldest, now) : null, openBusinessInquiries: inquiries.open },
     disputes: { open: disputes.open, averageResolutionHours: disputes.hours },
