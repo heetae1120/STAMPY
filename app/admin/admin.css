@@ -35,10 +35,6 @@
 .ac-table th, .ac-table td { padding: 8px 12px; text-align: left; border-bottom: 1px solid var(--line); vertical-align: top; }
 .ac-table th { color: var(--ink-2); font-size: 13px; font-weight: 700; white-space: nowrap; }
 .ac-badge { display: inline-flex; align-items: center; min-height: 24px; padding: 0 8px; border-radius: 999px; border: 1px solid var(--line-strong); background: var(--ivory); color: var(--ink); font-size: 12px; font-weight: 700; white-space: nowrap; }
-.ac-badge[data-tone=ok] { background: var(--mint-l); border-color: var(--ok); }
-.ac-badge[data-tone=warn] { background: var(--butter-l); border-color: var(--warn); }
-.ac-badge[data-tone=bad] { border-color: var(--bad); }
-.ac-badge[data-tone=info] { background: var(--sky-l); border-color: var(--sky); }
 .ac-form { display: grid; gap: 12px; justify-items: start; margin-block: 12px; }
 .ac-form .ac-fields { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,220px),1fr)); gap: 12px; width: 100%; }
 .ac-form label { display: grid; gap: 4px; min-width: 0; font-size: 14px; font-weight: 600; }
@@ -79,3 +75,12 @@ details.ac-inbox-edit > summary, details.ac-more > summary { display: inline-fle
  .ac-split { grid-template-columns: minmax(0,1fr); }
  .ac-panel { padding: 16px; }
 }
+
+/* Phase 08 — status tokens, readable action names, 40px heading links */
+.ac-panel h2 a { display: inline-flex; align-items: center; min-height: var(--tap); margin-block: calc((var(--tap) - 1.4em) / -2); }
+.ac-metrics dd { font-family: var(--f-en); font-weight: 700; font-size: var(--fs-18); font-variant-numeric: tabular-nums; }
+.ac-badge[data-tone=ok] { background: var(--ok-l); border-color: var(--ok-bd); color: var(--ok-ink); }
+.ac-badge[data-tone=warn] { background: var(--warn-l); border-color: var(--warn-bd); color: var(--warn-ink); }
+.ac-badge[data-tone=bad] { background: var(--bad-l); border-color: var(--bad-bd); color: var(--bad-ink); }
+.ac-badge[data-tone=info] { background: var(--info-l); border-color: var(--info-bd); color: var(--info-ink); }
+.ac-code { font-size: var(--fs-12); color: var(--ink-2); }

@@ -1,4 +1,5 @@
 import { Link } from '../router';
+import { auditLabel } from './auditLabels';
 import { displayTime, label } from '../phase02/model';
 import { DataState, useBusinessData } from '../business/model';
 import { number, type DashboardData } from './model';
@@ -35,7 +36,7 @@ export default function Dashboard({query,revision}:{query:URLSearchParams;revisi
       <span key={state}>{label(state)} {n}</span>)}</p>}
     </section>)}</div>
    {d.recent&&<section className="ac-panel"><h2><Link to="/admin/audit">최근 운영 기록</Link></h2>
-    {d.recent.length?<ul className="ac-rows">{d.recent.map(r=><li key={r.id}><span>{r.action}</span><span className="muted">{r.actor_id??'시스템'} · {displayTime(r.created_at)}</span></li>)}</ul>:<p className="muted">아직 기록이 없어요.</p>}
+    {d.recent.length?<ul className="ac-rows">{d.recent.map(r=><li key={r.id}><span title={r.action}>{auditLabel(r.action)}</span><span className="muted">{r.actor_id??'시스템'} · {displayTime(r.created_at)}</span></li>)}</ul>:<p className="muted">아직 기록이 없어요.</p>}
    </section>}
   </>}</DataState>
  </>;

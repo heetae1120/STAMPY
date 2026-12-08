@@ -107,3 +107,17 @@
 - **기존 기능**: API·권한·마법사 단계·테스트 선택자(`.biz-actions button.biz-primary`, `.biz-service-grid form button`, `.biz-values`) 그대로.
 - **바뀐 파일**: `app/business/{Portal,Work,Services,model}.tsx`, `app/business/business.css`, `app/phase02/forms.tsx`(`secondary` 옵션).
 - **검증**: `typecheck`, 두 빌드, `npm test` 9/9, `test:phase03` 1/1, 브라우저 4종 1/1. 390·1440 캡처(대시보드·상세·마법사·상품): 넘침 0, 콘솔 오류 0, 보이는 주 버튼 1개 이하.
+
+## 08-G 관리자 콘솔 · 감사 로그 · 분석 · PDF (완료)
+
+- **대상**: `/admin`(대시보드), `/admin/audit`, `/admin/campaigns`(운영 이력), `/admin/analytics`, PDF 보고서 템플릿.
+- **발견→해결**
+  - 최근 운영 기록·감사 로그·캠페인 운영 이력에 `cms.publish`, `campaign.state` 같은 코드가 그대로 보임 → `app/admin/auditLabels.ts`에 서버가 쓰는 작업 코드 전체(동적 코드 `reward.<상태>`, `cms.<동작>`, `dispute.<유형>`, `admin.role.<grant|revoke>` 포함)의 한국어 이름. 감사 로그 표에는 이름 아래 원래 코드를 작게 함께 보여 필터·CSV와 대조할 수 있게 했다. 모르는 코드는 추측하지 않고 코드 그대로.
+  - 대시보드 패널 제목 링크 높이 23px → 40px 터치 영역(글자 크기·배치 그대로).
+  - 관리자 배지 색이 예전 값(`--mint-l`+`--ok` 테두리, 정보 배지 하늘색) → 상태 토큰 세트(ok·warn·bad·info, 글자색 포함). 대시보드 숫자는 Fredoka.
+  - 분석 센터: 07에서 만든 막대 차트·"표로 보기"·지표 버전·분모 0 처리 확인. 색은 포도색 단일 계열, 축 문구는 텍스트 색. 이번 단계에서 바꾼 것 없음.
+  - PDF 템플릿(`server/reports/template.mjs`): 토큰 색과 12~21px 크기 범위를 이미 따름 → 변경 없음.
+- **확인한 오탐**: 캠페인 운영 화면의 "주 버튼 2개"는 둘 다 닫힌 `<details>` 안이라 동시에 보이지 않음. 요일·채널 체크박스는 40px 라벨이 실제 누르는 영역.
+- **기존 기능**: API·권한·감사 데이터 그대로(표시만 변경). 감사 로그는 읽기만 한다.
+- **바뀐 파일**: `app/admin/{auditLabels.ts,Dashboard.tsx,Security.tsx,admin.css}`, `app/phase02/Manage.tsx`.
+- **검증**: `typecheck`, 두 빌드, `npm test` 9/9, `test:phase02` 1/1, `test:phase06` 8/8, `test:phase07` 11/11, `test:admin-browser`·`test:analytics-browser` 1/1. 390·1440 캡처 넘침 0, 콘솔 오류 0.

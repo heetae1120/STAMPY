@@ -1,4 +1,5 @@
 
+import { auditLabel } from '../admin/auditLabels';
 import { PublicReviewer } from '../reviewer/AdminReviewer';
 import {useState} from 'react';
 import {Link,navigate} from '../router';
@@ -21,7 +22,7 @@ export function LedgerList({rows}:{rows:Ledger[]}){
  return <ul className="p2-log">{rows.map(row=><li key={row.id}>{row.amount>0?'+':''}{row.amount} · {row.reason} · {displayTime(row.created_at)}</li>)}</ul>;
 }
 function History({rows}:{rows:Audit[]}){
- return <ul className="p2-log">{rows.map((row,i)=><li key={i}><b>{row.action}</b> · {row.reason} · {row.actor_id??'일정 자동 처리'} · {displayTime(row.created_at)}</li>)}</ul>;
+ return <ul className="p2-log">{rows.map((row,i)=><li key={i}><b title={row.action}>{auditLabel(row.action)}</b> · {row.reason} · {row.actor_id??'일정 자동 처리'} · {displayTime(row.created_at)}</li>)}</ul>;
 }
 
 export function AdminOverview({overview,change}:{overview:Overview;change:Change}){

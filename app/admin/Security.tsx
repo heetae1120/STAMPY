@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { auditLabel, hasAuditLabel } from './auditLabels';
 import { Link, navigate } from '../router';
 import { DataState, useBusinessData } from '../business/model';
 import { can, send, type ConsoleSession } from './model';
@@ -76,7 +77,7 @@ export function AuditLog({query,revision,session}:{query:URLSearchParams;revisio
   {error&&<p role="alert" className="error">{error}</p>}
   <DataState state={data}>{d=><section className="ac-panel">
    {d.rows.length?<div className="ac-table-wrap"><table className="ac-table"><thead><tr><th>일시</th><th>처리자</th><th>작업</th><th>대상</th><th>사유·변경</th></tr></thead>
-    <tbody>{d.rows.map(r=><tr key={r.id}><td>{displayTime(r.created_at)}</td><td>{r.actor_name??r.actor_id??'시스템'}</td><td><code>{r.action}</code></td>
+    <tbody>{d.rows.map(r=><tr key={r.id}><td>{displayTime(r.created_at)}</td><td>{r.actor_name??r.actor_id??'시스템'}</td><td>{hasAuditLabel(r.action)?<>{auditLabel(r.action)}<br/><code className="ac-code">{r.action}</code></>:<code>{r.action}</code>}</td>
      <td className="ac-break">{r.target}</td><td className="ac-break">{r.reason}{Object.keys(r.changes??{}).length?' · '+JSON.stringify(r.changes):''}</td></tr>)}</tbody>
    </table></div>:<p className="muted">조건에 맞는 기록이 없어요.</p>}
    {d.next&&<p><Link className="link" to={'/admin/audit?'+new URLSearchParams({...Object.fromEntries(params),before:d.next})}>이전 기록 더 보기</Link></p>}
