@@ -92,3 +92,18 @@
   - 한계: 표시는 브라우저 저장소에 있어 다른 기기에서는 한 번 더 보일 수 있다. 적립 자체와는 무관하다.
 - **바뀐 파일**: `app/reviewer/{Workspace,Rewards,StampGrant}.tsx`, `app/reviewer/reviewer.css`, `app/phase02/Operations.tsx`(계정 id 전달), `app/styles/system.css`.
 - **검증**: `typecheck`, 두 빌드, `npm test` 9/9, `test:phase04` 2/2, 브라우저 4종 1/1. 390·1440 캡처 5쪽: 넘침 0, 콘솔 오류 0.
+
+## 08-F 사업자 대시보드 · 캠페인 상세 · 등록 마법사 · 상품·비용 (완료)
+
+- **대상**: `/business`, `/business/campaigns/:id`, `/business/campaigns/new`, `/business/services`.
+- **발견→해결**
+  - 대시보드 숫자 9개가 같은 무게의 표 → 캠페인 현황 타일 4개(전체·모집 중·진행 중·완료율)와 "리뷰어 진행 흐름"(유효 신청자 › 선정 › 체험 완료 › 리뷰 제출 › 승인 리뷰, 건수만). 새 비율은 만들지 않고(KPI 정의는 `kpi.mjs` 하나) 비율은 성과 분석 화면으로 연결.
+  - "처리할 업무"·"다음 일정"이 링크 나열 → 행(캠페인명·상태 / 업무 배지, 날짜)으로. 마감 임박·보완 요청은 주의 색, 나머지는 정보 색(글자와 함께).
+  - 캠페인이 없을 때 → `StateView`(브랜드 등록·첫 캠페인 만들기).
+  - 캠페인 상세 일정이 표 → 지난 단계를 표시하는 세로 타임라인. 지난 단계는 브라우저 시계가 아니라 서버의 캠페인 상태로 판단. 스크린 리더에는 "지난 단계"로 읽힘.
+  - 운영 기록이 사유만 나열 → 동작 이름(캠페인 상태 변경·선정 처리 등) + 사유 + 시각. 동작 이름표는 대시보드 최근 활동과 공유(`auditLabels`). 처리자 id는 보이지 않음.
+  - **회귀 수정**: 08-B에서 쓴 `.biz-shell button:not(.btn):not(.biz-menu-toggle)` 규칙이 `.biz-primary` 버튼보다 우선해, 마법사 "다음 단계"·"저장하고 검토 요청"이 보조 버튼처럼 보였음 → 선택자 우선순위 수정.
+  - 상품·비용 화면에 주 버튼 2개(계산·상담) → 상담 접수는 보조 버튼(`ActionForm secondary`). 견적 결과는 상태 배지·"계약 금액 아님" 안내·총액 강조, 데스크톱에서 스크롤해도 보이도록 고정. 입력 전 안내 문구 구체화. 상담 접수 완료 문구에 회신 경로 안내.
+- **기존 기능**: API·권한·마법사 단계·테스트 선택자(`.biz-actions button.biz-primary`, `.biz-service-grid form button`, `.biz-values`) 그대로.
+- **바뀐 파일**: `app/business/{Portal,Work,Services,model}.tsx`, `app/business/business.css`, `app/phase02/forms.tsx`(`secondary` 옵션).
+- **검증**: `typecheck`, 두 빌드, `npm test` 9/9, `test:phase03` 1/1, 브라우저 4종 1/1. 390·1440 캡처(대시보드·상세·마법사·상품): 넘침 0, 콘솔 오류 0, 보이는 주 버튼 1개 이하.

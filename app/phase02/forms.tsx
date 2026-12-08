@@ -14,7 +14,8 @@ export function Select({label,name,options,value,onChange}:{label:string;name:st
   {Object.entries(options).map(([key,title])=><option key={key} value={key}>{title}</option>)}
  </select></label>;
 }
-export function ActionForm({children,button,run,onDone}:{children:ReactNode;button:string;run:(f:FormData)=>Promise<unknown>;onDone?:()=>void}){
+// `secondary`: a second form on a screen that already has its primary action (DESIGN.md: one .btn-primary per screen).
+export function ActionForm({children,button,run,onDone,secondary=false}:{children:ReactNode;button:string;run:(f:FormData)=>Promise<unknown>;onDone?:()=>void;secondary?:boolean}){
  const [pending,setPending]=useState(false),[status,setStatus]=useState(''),[error,setError]=useState('');
  async function submit(e:FormEvent<HTMLFormElement>){
    e.preventDefault();
@@ -25,7 +26,7 @@ export function ActionForm({children,button,run,onDone}:{children:ReactNode;butt
    finally{setPending(false);}
  }
  return <form className="form p2-form" onSubmit={submit}>
-   {children}<button className="btn btn-primary" disabled={pending}>{pending?'처리 중…':button}</button>
+   {children}<button className={secondary?'btn':'btn btn-primary'} disabled={pending}>{pending?'처리 중…':button}</button>
    {error&&<p role="alert" className="error">{error}</p>}{status&&<p role="status">{status}</p>}
  </form>;
 }

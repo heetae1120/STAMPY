@@ -65,3 +65,8 @@ export function saveCsv({filename,csv}:{filename:string;csv:string}){
  const link=document.createElement('a');link.href=url;link.download=filename;link.click();
  setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
+
+// Korean names for campaign audit actions, shared by the dashboard and the campaign detail (Phase 08).
+export const auditLabels:Record<string,string>={'campaign.create':'캠페인 등록','campaign.edit':'캠페인 수정','campaign.state':'캠페인 상태 변경',
+ 'application.apply':'신청 접수','application.cancel':'신청 취소','application.candidates':'선정 후보 제출','application.decision':'선정 처리',
+ 'application.note':'신청 메모','experience.state':'체험 진행','experience.schedule_request':'일정 변경 요청','review.submit':'리뷰 제출','review.decision':'리뷰 검수'};
