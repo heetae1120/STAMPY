@@ -34,7 +34,7 @@
 .an-bar-track { height: 12px; background: var(--lav-l); border-radius: var(--r-sm); overflow: hidden; }
 .an-bar-track span { display: block; height: 100%; min-width: 2px; background: var(--grape); border-radius: var(--r-sm); }
 .an-bar-value { min-width: 56px; text-align: right; color: var(--ink); font-weight: 700; font-variant-numeric: tabular-nums; }
-.an-bar-value small { font-weight: 400; color: var(--ink-2); }
+.an-bar-value small, .an-counts small { font-size: var(--fs-12); font-weight: 400; color: var(--ink-2); }
 
 .an-multiples { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 16px; }
 .an-trend { margin: 0; padding: 12px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--ivory); }
@@ -73,3 +73,7 @@
   .an-panel { padding: 12px; }
   .an-bars li { grid-template-columns: minmax(64px, 96px) minmax(0, 1fr) auto; gap: 8px; }
 }
+/* Phase 08 — 40px tap area for "계산 기준" / "표로 보기" without changing the layout (footprint stays 24px) */
+.an-tiles summary, .an-trend summary { box-sizing: border-box; min-height: var(--tap); padding-block: 8px; margin-block: -8px; }
+/* Phase 08 — no bordered card inside a bordered panel (DESIGN.md): tiles in a panel become plain filled blocks */
+:is(.an-panel, .ui-panel) :is(.an-tiles > li, .an-trend, .an-recs li) { border: 0; background: var(--cream); }

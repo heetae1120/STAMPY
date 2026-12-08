@@ -19,7 +19,7 @@
 .rv-filters {align-items:end}
 .rv-filters>label {display:grid;min-width:0;gap:var(--s-1);font-size:var(--fs-14);font-weight:650}
 .rv-tiles {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(215px,100%),1fr));gap:var(--s-3);align-items:start}
-.rv-tiles .p2-panel {margin:0}
+.rv-tiles .p2-panel,.rv-tiles > .ui-panel {margin:0}
 .rv-tiles ul {margin:0;padding-left:18px}
 .rv-list {list-style:none;margin:var(--s-3) 0;padding:0}
 .rv-list li {border-bottom:1px dashed var(--line);padding:var(--s-3) 0}
@@ -106,3 +106,8 @@ a.rv-reward:hover {transform:translateY(-2px);box-shadow:var(--shadow-up)}
 .rv-grant {position:relative;margin-top:var(--s-4)}
 .rv-grant-close {position:absolute;top:var(--s-3);right:var(--s-3)}
 @media (max-width:640px){.rv-grant{grid-template-columns:1fr;padding-top:var(--s-6)}.rv-grant .approval-stamp{height:110px}}
+/* Phase 08 — disclosure toggles get a 40px tap area */
+.rv-workspace summary {display:flex;align-items:center;min-height:var(--tap);cursor:pointer;color:var(--grape-d);font-weight:600}
+.rv-workspace summary::before {content:'▸';margin-right:var(--s-2);transition:transform var(--dur-1)}
+.rv-workspace details[open] > summary::before {transform:rotate(90deg)}
+.rv-workspace summary::-webkit-details-marker {display:none}
