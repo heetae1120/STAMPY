@@ -121,3 +121,27 @@
 - **기존 기능**: API·권한·감사 데이터 그대로(표시만 변경). 감사 로그는 읽기만 한다.
 - **바뀐 파일**: `app/admin/{auditLabels.ts,Dashboard.tsx,Security.tsx,admin.css}`, `app/phase02/Manage.tsx`.
 - **검증**: `typecheck`, 두 빌드, `npm test` 9/9, `test:phase02` 1/1, `test:phase06` 8/8, `test:phase07` 11/11, `test:admin-browser`·`test:analytics-browser` 1/1. 390·1440 캡처 넘침 0, 콘솔 오류 0.
+
+## 08-H 모바일 · 모션 · 접근성 · 상태 · 성능 (완료)
+
+- **성능**: 수정 후 측정(390 모바일, CPU 4배, 3회 중앙값). 전송량 2.6~2.9MB → 1.0~1.4MB. 공개 상세·로컬 홈 CLS 0.21 → 0.
+- **발견→해결**
+  - 로컬 `/experiences` CLS 0.102: 운영 배너가 필터 위에 늦게 끼어들어 156px 밀어냄 → 배너를 결과와 함께, 두 요청이 끝난 뒤 표시. CLS 0.
+  - 입력칸 테두리 대비 1.63:1(WCAG 1.4.11 미달) → `--field-line`(3.1~3.3:1). 공용 `.input` 배경 `#fff` → `--ivory`(DESIGN.md).
+  - axe `scrollable-region-focusable` 3건(넘치는 표) → `ScrollArea`: 넘칠 때만 `tabindex=0`·`role=region`·이름. 최종 54회 0건.
+  - 운영 리워드·감사 320px에서 필터 입력칸 때문에 15px 넘침 → 필터 라벨·입력 `max-width:100%`.
+  - 활동 통계 비교 글자 11.7px(P2-13) → 12px. "계산 기준"·"표로 보기"·"등급 기준" 열기 버튼 24px → 40px(분석은 배치 그대로 음수 여백).
+  - 패널 안 지표 타일·추세 차트·제안 카드의 테두리(P2-10) → 테두리 없이 크림 바탕. 리뷰어 통계 패널 사이 이중 여백 제거.
+  - 로컬 빌드에 남아 있던 옛 `/styleguide` 셸(2MB 글꼴 preload) 삭제. 현재 빌드는 이 셸을 만들지 않는다.
+- **모션**: 보상 연출 1회·Esc·새로고침 0회를 `test:phase08-browser`로 확인. 동작 줄이기에서 등장 애니메이션 때문에 비는 구역 없음(감사 캡처).
+- **키보드**: 5개 영역에서 첫 Tab은 건너뛰기 링크, 포커스 링 없는 요소 0(SVG 섬은 점선 표시).
+- **바뀐 파일**: `app/admin/{Published.tsx,Analytics.tsx,Rewards.tsx,Security.tsx,admin.css}`, `app/phase02/{Operations.tsx,operations.css}`, `app/components/system.tsx`, `app/styles/base.css`, `app/analytics/{charts.tsx,analytics.css}`, `app/business/{Analytics.tsx,business.css}`, `app/reviewer/reviewer.css`.
+- **문서**: `UI_COMPONENTS`, `MOTION_GUIDELINES`, `RESPONSIVE_GUIDELINES`, `ACCESSIBILITY_GUIDELINES`, `PHASE_08_ASSET_REQUESTS`.
+
+## 08-I 여정 QA · 반응형 QA · 변경 전후 비교 (완료)
+
+- **반응형**: 46쪽 × 7폭(320/390/430/768/1024/1440/1920) 재측정 322회. 넘침 행 8 → 2 → 수정 후 0, h1 오류 7 → 0, 이름·라벨·alt 누락 0.
+- **변경 전후**: `docs/phase08/screens/after/` 34장(before와 같은 화면·폭·자르기).
+- **여정**: `docs/USER_JOURNEY_MAP.md`. 방문자·리뷰어·사업자·운영자 단계별 화면과 확인 테스트.
+- **전체 테스트**(최종 빌드): typecheck, `npm test` 9/9, phase02 1/1, phase03 1/1, phase04 2/2, phase06 8/8, phase07 11/11, phase07-perf 1/1, phase08 1/1, 브라우저 5종 각 1/1.
+- **보고**: `docs/PHASE_08_REPORT.md`.
