@@ -151,7 +151,7 @@
 | 항목 | 내용 |
 | --- | --- |
 | 작업 브랜치 | `claude/modest-franklin-4zthd1` |
-| 커밋 | `f89b603` docs(design) 감사 · `24bfb50` feat(design) 토큰·공용 컴포넌트 · `afd11c3` fix(responsive) · `a762a30` perf(ui) 글꼴 · `a3dfdc3` docs(design) · `59e04a9` feat(home) · `b9a3c0c` feat(discovery) · `51cecc8` feat(reviewer) · `afed174` feat(business) · `df4839f` feat(admin) · `63b70fe` test(ui) · `6c99e1c` perf(ui) 배너 CLS · `669dcc2` fix(a11y) · 이 보고서와 함께 마지막 fix(a11y)·docs(design) 커밋 |
+| 커밋 | `f89b603` docs(design) 감사 · `24bfb50` feat(design) 토큰·공용 컴포넌트 · `afd11c3` fix(responsive) · `a762a30` perf(ui) 글꼴 · `a3dfdc3` docs(design) · `59e04a9` feat(home) · `b9a3c0c` feat(discovery) · `51cecc8` feat(reviewer) · `afed174` feat(business) · `df4839f` feat(admin) · `63b70fe` test(ui) · `6c99e1c` perf(ui) 배너 CLS · `669dcc2` fix(a11y) 대비·표 · `0c777af` fix(a11y) 터치·글자·중첩 카드 · 이 보고서 docs(design) |
 | 변경 파일 | 기준 대비 앱·서버·테스트·스크립트 약 50개, 글꼴 조각 92개, 빌드 결과(`assets/app`), 문서, 스크린샷 68장 |
 | 서버 변경 | `server/campaigns.mjs` 한 곳(쉼표 `category`). DB·마이그레이션 변경 없음 |
 | 원격 반영 | 브랜치에 push |
