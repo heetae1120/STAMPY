@@ -1,0 +1,24 @@
+import type { ReactNode } from 'react';
+import type { ConsoleSession } from './model';
+import Inbox from './Inbox';
+import Rewards from './Rewards';
+import Support from './Support';
+import Content from './Content';
+import Settings from './Settings';
+import { AuditLog, Permissions } from './Security';
+import Automation from './Automation';
+
+export interface PageContext {query:URLSearchParams;revision:number;refresh:()=>void}
+// Console sections added in Phase 06 sub-phases; each one checks its own permissions on the server.
+export function consolePages({query,revision,refresh}:PageContext):Record<string,(session:ConsoleSession)=>ReactNode>{
+ return {
+  '/admin/inbox':()=><Inbox query={query} revision={revision} refresh={refresh}/>,
+  '/admin/rewards':session=><Rewards query={query} revision={revision} refresh={refresh} session={session}/>,
+  '/admin/content':session=><Content query={query} revision={revision} refresh={refresh} session={session}/>,
+  '/admin/settings':session=><Settings revision={revision} refresh={refresh} session={session}/>,
+  '/admin/permissions':session=><Permissions revision={revision} refresh={refresh} session={session}/>,
+  '/admin/audit':session=><AuditLog query={query} revision={revision} session={session}/>,
+  '/admin/automation':session=><Automation revision={revision} refresh={refresh} session={session}/>,
+  '/admin/support':session=><Support query={query} revision={revision} refresh={refresh} session={session}/>,
+ };
+}

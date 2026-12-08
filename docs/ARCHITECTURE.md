@@ -16,6 +16,10 @@
 
 리뷰어 화면은 개발 앱의 `/my`와 `/experiences` 내부에서 같은 캠페인·신청·검수·스탬프 원장에 연결됩니다. 프로필과 지원 문의 등 새 쓰기는 전용 API로 분리합니다. 계정 ID와 역할은 기존 개발 세션을 사용합니다. 캘린더와 통계는 원본 활동에서 계산하고 등급 변경·업적처럼 발생을 기록해야 할 항목만 별도 저장합니다. 내부 개발 서버의 일정 작업은 중복 방지 키를 사용해 찜과 리뷰 마감을 확인합니다. [리뷰어 서비스](REVIEWER_PLATFORM.md)
 
+## Phase 06 관리자 콘솔
+
+운영 화면을 `/admin` 아래 하나의 콘솔(`app/admin/`)로 묶었습니다. 기존 캠페인·리뷰어·사업자 화면은 그대로 콘솔 메뉴 안에서 재사용합니다. HTTP 계층은 관리자 요청마다 DB에서 역할과 권한을 읽고, 콘솔 라우트의 권한과 기존 라우트의 매핑 권한을 검사합니다(미매핑은 거부). 작업함은 원본 기록에서 처리할 일을 계산하고 배정·메모만 따로 저장합니다. 원장·감사·재고 이동·메모·분쟁·콘텐츠 버전·설정 이력·자동화 실행은 DB 트리거로 수정·삭제를 막습니다. 개발 서버는 10분마다 자동화를 실행하지만, 자동화는 표시와 중복 없는 알림만 합니다. [관리자 콘솔](ADMIN_PLATFORM.md) · [권한 모델](ADMIN_PERMISSION_MODEL.md) · [자동화](OPERATIONAL_AUTOMATION.md)
+
 ## 권장 구성
 
 기존 React 19, 자체 라우터와 esbuild를 유지한다. TypeScript Node HTTP API를 도메인별 모듈로 구성하고, 운영 호스트의 동일 출처 `/api/v1`로 제공한다. 첫 후보는 Vercel Pro의 정적 배포·Node Functions와 Supabase의 서울 PostgreSQL·Auth·Storage 조합이다. 서울 리전은 기본 후보로 두고 백업, 로그, 이메일, 지원 경로의 처리 위치도 별도 검토한다. 공급자 계약이나 환경 구성은 1차에서 진행하지 않았다. [Vercel 서울 리전](https://vercel.com/docs/pricing/regional-pricing/icn1) · [Supabase 리전](https://supabase.com/docs/guides/platform/regions)

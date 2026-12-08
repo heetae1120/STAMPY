@@ -14,6 +14,14 @@
 - [API 계약과 프론트 전환](docs/API_SPEC.md) · [인증과 권한](docs/AUTH_PLAN.md)
 - [주문·결제·환불](docs/PAYMENT_PLAN.md) · [개발 로드맵과 테스트](docs/DEVELOPMENT_ROADMAP.md)
 
+## Phase 06 관리자 콘솔
+
+`npm run dev:phase02` 후 [개발 계정 선택](http://127.0.0.1:8080/STAMPY/campaign-ops)에서 운영자나 역할별 관리자 계정을 고르고 [관리자 콘솔](http://127.0.0.1:8080/STAMPY/admin)을 여세요. 대시보드, 작업함, 스탬프·리워드, 고객지원·분쟁, 콘텐츠, 운영 설정, 관리자 권한, 감사 로그, 자동화를 권한에 따라 사용할 수 있습니다.
+
+- [관리자 콘솔](docs/ADMIN_PLATFORM.md) · [작업함](docs/ADMIN_WORK_INBOX.md) · [권한 모델](docs/ADMIN_PERMISSION_MODEL.md) · [감사 로그](docs/ADMIN_AUDIT_LOG.md)
+- [CMS](docs/CMS_PLATFORM.md) · [고객지원](docs/CUSTOMER_SUPPORT_POLICY.md) · [분쟁](docs/DISPUTE_MANAGEMENT.md) · [자동화](docs/OPERATIONAL_AUTOMATION.md) · [Phase 06 보고](docs/PHASE_06_REPORT.md)
+- `npm run test:phase06`으로 서버·DB 흐름과 전체 콘솔 라우트 권한을 검증합니다. `npm run build:phase02` 후 `npm run test:admin-browser`로 Chrome 검증을 실행합니다.
+
 ## Phase 04 리뷰어 서비스
 
 Node.js 24에서 `npm run dev:phase02`를 실행한 뒤 [개발 계정 선택](http://127.0.0.1:8080/STAMPY/campaign-ops)에서 리뷰어 계정을 선택하세요. [마이페이지](http://127.0.0.1:8080/STAMPY/my)에서 프로필, 찜, 일정, 리뷰 미션, 등급과 업적을 확인할 수 있습니다. [맞춤 체험단](http://127.0.0.1:8080/STAMPY/experiences?view=recommended)에는 추천 이유가 표시됩니다.

@@ -1,5 +1,8 @@
 
 import AdminBusiness from '../business/AdminBusiness';
+import AdminConsole,{sectionFor} from '../admin/Console';
+import {consolePages} from '../admin/pages';
+import PublishedBanners from '../admin/Published';
 import {useEffect,useState} from 'react';
 import {Link,useLocation} from '../router';
 import ReviewerWorkspace from '../reviewer/Workspace';
@@ -33,7 +36,9 @@ export default function Operations(){
  const identity=useRemote<Actor>('/me',rev);
  const actor=identity.data;
  const browse=path==='/experiences', detail=path.startsWith('/experiences/');
- const admin=path==='/admin'&&actor?.role==='admin';
+ const adminPath=path==='/admin'||path.startsWith('/admin/');
+ const admin=adminPath&&actor?.role==='admin';
+ const campaignsView=admin&&sectionFor(path,query)==='/admin/campaigns';
  const my=path.startsWith('/my')&&actor?.role==='reviewer';
  const id=query.get('campaign');
  const filters=new URLSearchParams(query);filters.delete('view');
@@ -43,11 +48,12 @@ export default function Operations(){
  const campaigns=useRemote<Campaign[]>(browse&&!recommended?'/campaigns?'+filters:'',rev);
  const campaign=useRemote<Campaign>(detail?'/campaigns/'+path.split('/').pop():'',rev);
  const accounts=useRemote<Actor[]>(path==='/campaign-ops'||path==='/login'?'/dev/identities':'',rev);
- const meta=useRemote<Meta>(admin?'/meta':'',rev);
- const manage=useRemote<Campaign[]>(admin&&!id?'/manage/campaigns':'',rev);
- const managed=useRemote<Management>(admin&&id?'/business/campaigns/'+id+'?'+selectors:'',rev);
- const result=useRemote<Report>(admin&&id?'/manage/campaigns/'+id+'/report':'',rev);
- const overview=useRemote<Overview>(admin&&!id&&actor?.role==='admin'?'/admin/overview':'',rev);
+ const adminAccounts=useRemote<(Actor&{adminRole:string})[]>(path==='/campaign-ops'||path==='/login'?'/dev/admin-identities':'',rev);
+ const meta=useRemote<Meta>(campaignsView?'/meta':'',rev);
+ const manage=useRemote<Campaign[]>(campaignsView&&!id?'/manage/campaigns':'',rev);
+ const managed=useRemote<Management>(campaignsView&&id?'/business/campaigns/'+id+'?'+selectors:'',rev);
+ const result=useRemote<Report>(campaignsView&&id?'/manage/campaigns/'+id+'/report':'',rev);
+ const overview=useRemote<Overview>(campaignsView&&!id?'/admin/overview':'',rev);
  const saved=useRemote<SavedCampaign[]>(actor?.role==='reviewer'&&(browse||detail)?'/reviewer/bookmarks':'',rev);
  const bookmarks=actor?.role==='reviewer'?new Set(saved.data?.map(item=>item.id)):undefined;
  const change=async(url:string,body:unknown,method?:string)=>{await api(url,body,method);refresh();};
@@ -62,22 +68,29 @@ export default function Operations(){
       <h2>{account.nickname}</h2><p>{{reviewer:'리뷰어',admin:'운영자',business:'사업자'}[account.role]}</p>
       <ActionForm button={account.nickname+' 선택'} run={()=>change('/dev/session',{id:account.id})}>{null}</ActionForm>
     </div>)}</div>
+    {adminAccounts.data&&<details className="card p2-panel"><summary>역할별 관리자 개발 계정</summary>
+     <p>권한 범위를 확인할 때 사용해요. 기본 운영자 계정은 최고 관리자예요.</p>
+     <ul className="p2-log">{adminAccounts.data.map(account=><li key={account.id}>
+      <button className="btn btn-sm" onClick={()=>change('/dev/session',{id:account.id})}>{account.nickname}</button></li>)}</ul>
+    </details>}
     {actor&&<ActionForm button="개발 계정 종료" run={()=>change('/dev/logout',{})}>{null}</ActionForm>}
    </section>}
-   {browse&&<section><h1 className="h1">체험단 모집</h1>{query.get('view')==='recommended'&&!recommended&&<p><Link to="/campaign-ops">맞춤 추천을 보려면 리뷰어 개발 계정을 선택하세요.</Link></p>}<CampaignFilters query={query} key={query.toString()}/>
+   {browse&&<section><h1 className="h1">체험단 모집</h1><PublishedBanners audience={actor?.role==='business'?'business':'reviewer'}/>{query.get('view')==='recommended'&&!recommended&&<p><Link to="/campaign-ops">맞춤 추천을 보려면 리뷰어 개발 계정을 선택하세요.</Link></p>}<CampaignFilters query={query} key={query.toString()}/>
     {recommended?<Recommendations query={filters} saved={bookmarks??new Set()} refresh={refresh} revision={rev}/>:
      campaigns.data?<CampaignResults rows={campaigns.data} map={query.get('view')==='map'} query={query} bookmarks={bookmarks} refresh={refresh}/>:!error&&<p role="status">체험단을 불러오는 중…</p>}
    </section>}
    {detail&&(campaign.data?<CampaignDetails c={campaign.data} actor={actor} reload={refresh} bookmarked={bookmarks?.has(campaign.data.id)}/>:!error&&<p role="status">상세 내용을 불러오는 중…</p>)}
-   {admin&&meta.data&&(!id?<section>
-     <h1 className="h1">{actor.role==='admin'?'운영자 대시보드':'사업자 체험단'}</h1>
-     <AdminBusiness revision={rev} refresh={refresh}/>
-     <AdminReviewer revision={rev} refresh={refresh}/>
-     {overview.data&&<AdminOverview overview={overview.data} change={change}/>}
-     {manage.data&&<ManagerList rows={manage.data} actor={actor} meta={meta.data} change={change}/>}
-   </section>:managed.data&&<ManagerDetail key={id} data={managed.data} report={result.data} actor={actor} meta={meta.data} change={change} query={query}/>)}
+   {admin&&<AdminConsole path={path} query={query} revision={rev} refresh={refresh} extra={consolePages({query,revision:rev,refresh})} legacy={{
+     campaigns:meta.data&&(!id?<section>
+      <h1 className="h1">캠페인 운영</h1>
+      {manage.data&&<ManagerList rows={manage.data} actor={actor} meta={meta.data} change={change}/>}
+      {overview.data&&<AdminOverview overview={overview.data} change={change}/>}
+     </section>:managed.data&&<ManagerDetail key={id} data={managed.data} report={result.data} actor={actor} meta={meta.data} change={change} query={query}/>),
+     reviewers:<AdminReviewer revision={rev} refresh={refresh}/>,
+     business:<AdminBusiness revision={rev} refresh={refresh}/>,
+   }}/>}
    {my&&<ReviewerWorkspace path={path} query={query} revision={rev} refresh={refresh}/>}
-   {(path==='/admin'&&!admin||path.startsWith('/my')&&!my)&&identity.error&&<p><Link to="/campaign-ops">역할에 맞는 개발 계정을 선택해 주세요</Link></p>}
-   {actor&&(path==='/admin'&&!admin||path.startsWith('/my')&&!my)&&<p><Link to="/campaign-ops">이 화면에 접근할 수 있는 개발 계정 선택</Link></p>}
+   {(adminPath&&!admin||path.startsWith('/my')&&!my)&&identity.error&&<p><Link to="/campaign-ops">역할에 맞는 개발 계정을 선택해 주세요</Link></p>}
+   {actor&&(adminPath&&!admin||path.startsWith('/my')&&!my)&&<p><Link to="/campaign-ops">이 화면에 접근할 수 있는 개발 계정 선택</Link></p>}
  </div>;
 }
