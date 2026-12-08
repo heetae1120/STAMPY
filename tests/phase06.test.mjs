@@ -231,6 +231,7 @@ test('06-C stamp ledger, reward inventory and redemption, support notes and disp
  assert.deepEqual((await request('rookie','/reviewer/redemptions')).map(r=>r.cost),[4,4]);
  // Cancelling refunds once and releases stock; fulfilled redemptions are final.
  await request('two','/reviewer/redemptions/'+first.id+'/cancel',{},404);
+ await request('rookie','/reviewer/redemptions/not-a-uuid/cancel',{},422);
  assert.equal((await request('rookie','/reviewer/redemptions/'+first.id+'/cancel',{})).status,'cancelled');
  await request('rookie','/reviewer/redemptions/'+first.id+'/cancel',{});
  await request('analyst','/admin/console/redemptions/'+second.id+'/fulfilled',{reason:''},403);

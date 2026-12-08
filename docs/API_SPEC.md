@@ -49,6 +49,42 @@ Node 서버의 실제 경로는 모두 `/api/v1` 아래다. 성공 응답은 `{d
 
 기존 `/campaigns`에 `day`, `minStamps`, `eligibility`, `sticker` 필터를 추가했습니다. 본인의 신청·일정·초안·문의 ID는 세션으로 범위를 확인합니다. 공개 동의 프로필은 해당 캠페인의 운영 범위에서만 제공합니다. 기존 리뷰 제출 및 운영자 검수 API를 계속 사용합니다.
 
+## Phase 06 관리자 콘솔 API
+
+모든 경로는 `/api/v1` 아래이며, 괄호 안 권한이 없으면 403 `PERMISSION_DENIED`입니다. 버전 충돌은 409 `VERSION_CONFLICT`입니다.
+
+| 경로 | 메서드와 권한 |
+| --- | --- |
+| `/admin/console/session`, `/admin/console/dashboard?period=7d\|30d\|90d\|all` | GET (`dashboard.read`) |
+| `/admin/console/inbox`, `/admin/console/inbox/assignees` | GET (`inbox.read`) |
+| `/admin/console/inbox/:kind/:target` | PATCH (`inbox.assign` + 종류 권한) |
+| `/admin/console/stamps`, `/admin/console/stamps/:account` | GET (`stamp.read`) |
+| `/admin/console/stamps/adjust` | POST (`stamp.adjust`, 멱등 키) |
+| `/admin/console/rewards` | GET (`reward.read`), POST (`reward.manage`) |
+| `/admin/console/rewards/:id` | PATCH (`reward.manage`) |
+| `/admin/console/rewards/:id/stock` | GET (`reward.read`), POST (`reward.inventory`, 멱등 키) |
+| `/admin/console/redemptions/:id/fulfilled\|rejected` | POST (`reward.fulfill`) |
+| `/admin/console/support`, `/admin/console/support/:kind/:id` | GET (`support.read`) |
+| `/admin/console/support/:kind/:id/notes` | POST (`support.reply`) |
+| `/admin/console/disputes`, `/admin/console/disputes/:id` | GET (`dispute.read`) |
+| `/admin/console/disputes` | POST (`dispute.manage`, 멱등 키) |
+| `/admin/console/disputes/:id/events` | POST (`dispute.manage`, 종결은 `dispute.resolve`) |
+| `/admin/console/content`, `/admin/console/content/:id` | GET (`cms.read`), POST·PATCH (`cms.edit`) |
+| `/admin/console/content/:id/publish\|unpublish\|archive` | POST (`cms.publish`) |
+| `/admin/console/settings`, `/admin/console/settings/:key/history` | GET (`settings.read`) |
+| `/admin/console/settings/:key` | PATCH (`settings.manage`) |
+| `/admin/console/admins` | GET (`admin.permission.read`) |
+| `/admin/console/admins/:id/roles` | POST (`admin.permission.manage`) |
+| `/admin/console/audit`, `/admin/console/audit/export` | GET (`audit.read`, `audit.export`) |
+| `/admin/console/automation` | GET (`automation.read`) |
+| `/admin/console/automation/run` | POST (`automation.run`) |
+| `/admin/console/automation/:id` | PATCH (`automation.manage`) |
+| `/content?kind=&audience=` | GET 공개, 게시 스냅샷만 |
+| `/reviewer/rewards`, `/reviewer/redemptions` | 리뷰어 GET |
+| `/reviewer/rewards/:id/redeem`, `/reviewer/redemptions/:id/cancel` | 리뷰어 POST (교환은 멱등 키 필요, `expectedCost`가 현재 가격과 다르면 409) |
+
+기존 `/admin/*`, `/manage/*`, `/business/*` 경로도 관리자가 부를 때 `server/admin-permissions.mjs`의 매핑 권한을 검사합니다. 자세한 규칙은 [권한 모델](ADMIN_PERMISSION_MODEL.md)에 있습니다.
+
 ## 운영 목표 API
 
 기본 경로 `/api/v1`. JSON의 단건은 `{data: object}`, 목록은 `{data: [], nextCursor: string|null}`로 반환한다. 커서는 서버가 정렬 키와 마지막 ID를 포함해 발급하며 임의 조작은 거부한다. 기본 20건, 최대 100건은 초기 설계값이다. UTC ISO 8601과 KRW 정수만 사용하고 서버에서 요청·응답 DTO를 검증한다. 다중 필드 오류는 기존 `ApiError` 구조를 유지한다.

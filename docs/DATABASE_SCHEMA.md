@@ -54,6 +54,24 @@
 
 추가 마이그레이션 `003_reviewer_experience.sql`은 기존 원장과 캠페인·사업자 자료에 이어서 적용됩니다. 실데이터 통계와 캘린더는 기존 신청·방문·배송·리뷰·감사 데이터에서 집계합니다. [활동 집계 기준](REVIEWER_ACTIVITY_POLICY.md)
 
+## Phase 06 관리자 콘솔 스키마
+
+| 마이그레이션 | 모델 | 용도 |
+| --- | --- | --- |
+| `004_admin_permissions.sql` | `admin_roles`, `admin_role_assignments` | 관리자 역할 8종과 권한 배열, 계정별 배정 |
+| | `stampy_append_only()` 트리거 | `audit_events`·`stamp_ledger`의 UPDATE·DELETE·TRUNCATE 차단 |
+| `005_admin_work_inbox.sql` | `admin_work_items` | 작업함 항목의 담당자·상태·우선순위·보류·메모·자동 표시, 버전 |
+| `006_rewards_support.sql` | `stamp_adjustments` | 원장 보정 기록(멱등 키, 수정 불가) |
+| | `reward_items`, `reward_stock_movements` | 리워드 상품(재고 0 이상), 재고 이동(멱등 키, 수정 불가) |
+| | `reward_redemptions` | 교환(차감·환급 원장 행 고유, 계정+멱등 키 고유, 취소·반려일 때만 환급) |
+| | `support_notes` | 문의 내부 메모(수정 불가) |
+| | `disputes`, `dispute_events` | 분쟁(종결 시 결과 필수, 버전, 멱등 키), 이력(수정 불가) |
+| `007_cms_settings.sql` | `cms_entries`, `cms_entry_versions` | 콘텐츠 초안·게시 스냅샷, 저장 버전(수정 불가) |
+| | `platform_settings`, `platform_setting_versions` | 허용된 운영 설정 4개와 변경 이력(수정 불가) |
+| `008_automation.sql` | `automation_rules`, `automation_runs` | 자동화 규칙 켜기·끄기와 버전, 실행 기록(수정 불가) |
+
+리워드 잔액은 별도 열 없이 `stamp_ledger` 합계입니다. 교환은 차감 행, 취소·반려는 환급 행을 새로 씁니다. 적용된 마이그레이션은 체크섬으로 잠겨 있으므로 고치지 않고 새 파일을 추가합니다. [관리자 콘솔](ADMIN_PLATFORM.md)
+
 ## 쓰기 경계와 조회 인덱스
 
 - 검수는 신청→리뷰 순서로 잠그고, 승인 시 지갑까지 잠근다. `review:{review_id}`로 이중 지급을 막고 스티커 중복도 독립 제약으로 막는다. 정원은 캠페인 행 잠금으로 모든 선정과 정원 변경을 직렬화한다.

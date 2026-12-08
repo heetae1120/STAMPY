@@ -4,7 +4,7 @@
 
 ## 현재 단계
 
-06-F 자동화 완료 · 다음 회귀 테스트 정리와 문서
+Phase 06 완료 (06-A~06-F, 통합·회귀 테스트, 문서). main 병합·배포는 사용자 승인 대기
 
 ## 인수인계 분석 (작업 시작 시점, main `7ce5a9b`)
 
@@ -79,9 +79,18 @@ Phase 05 의존성 처리 원칙: 06-C에서 리워드 상품·재고·교환·�
 - 개발 서버(`start.mjs`)가 10분마다 정기 실행. 무언가 표시하거나 알렸을 때만 감사 로그(`automation.run`)를 남기고, 실행 기록은 매번 남김
 - 대시보드 `automation` 구역(자동 표시된 미처리 작업, 최근 실행 확인 건수), 화면 `app/admin/Automation.tsx`
 
+### 통합·회귀 테스트
+- `tests/phase06.test.mjs` 통합 테스트: 콘솔 라우트 36개 전부에 대해 비로그인 401, 리뷰어·사업자 403, 권한 없는 관리자 403 `PERMISSION_DENIED`, 권한 있는 관리자 비거부·500 없음
+- `tests/admin-browser.test.mjs`(`npm run test:admin-browser`): 최고 관리자로 12개 메뉴를 1440px·390px에서 열어 오류·가로 넘침 없음 확인, 콘텐츠 담당 메뉴 제한, 리뷰어 차단
+- 통합 테스트로 찾은 문제: 잘못된 형식의 교환 ID가 500을 냄 → 422로 수정(관리자 처리, 리뷰어 취소)
+
+### 문서
+- 추가: `ADMIN_PLATFORM`, `ADMIN_WORK_INBOX`, `ADMIN_PERMISSION_MODEL`, `ADMIN_AUDIT_LOG`, `CMS_PLATFORM`, `CUSTOMER_SUPPORT_POLICY`, `DISPUTE_MANAGEMENT`, `OPERATIONAL_AUTOMATION`, `PHASE_06_REPORT`
+- 갱신: `README.md`, `ARCHITECTURE.md`, `DATABASE_SCHEMA.md`, `API_SPEC.md`, `DEVELOPMENT_ROADMAP.md`, `CLAUDE.md`
+
 ## 남은 작업
 
-통합·회귀 테스트 정리, 문서. 리뷰어 화면의 리워드샵·교환 내역은 아직 공개 데모 경로를 씁니다(API는 준비됨, 화면 연결은 Phase 07 후보).
+없음(Phase 06 범위). Phase 07 후보는 보고서 I절. 리뷰어 화면의 리워드샵·교환 내역은 아직 공개 데모 경로를 씁니다(API는 준비됨, 화면 연결은 Phase 07 후보).
 
 ## 설계 결정
 
@@ -96,9 +105,10 @@ Phase 05 의존성 처리 원칙: 06-C에서 리워드 상품·재고·교환·�
 
 | 명령 | 결과 |
 | --- | --- |
-| `npm run test:phase06` | 7/7 통과 (06-A, 06-B 작업함, 06-B 결정, 06-C, 06-D, 06-E, 06-F) |
+| `npm run test:phase06` | 8/8 통과 (06-A, 06-B 작업함, 06-B 결정, 06-C, 06-D, 06-E, 06-F, 콘솔 라우트 권한 통합) |
 | `npm run test:phase02`, `test:phase03`, `test:phase04` | 통과 |
-| `npm run test:business-browser`, `test:reviewer-browser` | 통과 (`STAMPY_CHROME`=no-sandbox Chromium 래퍼) |
+| `npm test` | 9/9 통과 |
+| `npm run test:business-browser`, `test:reviewer-browser`, `test:admin-browser` | 통과 (`STAMPY_CHROME`=no-sandbox Chromium 래퍼) |
 | `npm run typecheck` | 통과 |
 
 `tests/reviewer-migration.test.mjs`는 적용된 마이그레이션 수를 3으로 고정해 두었기 때문에 마이그레이션 폴더의 파일 수와 비교하도록 바꾸고, 업그레이드 후 최고 관리자 부트스트랩 확인을 추가했습니다.
@@ -109,4 +119,4 @@ Phase 05 의존성 처리 원칙: 06-C에서 리워드 상품·재고·교환·�
 
 ## 다음 작업
 
-문서(`docs/ADMIN_*.md` 등)와 최종 보고서
+사용자 검토 후 main 병합 여부 결정. Phase 07은 시작하지 않음

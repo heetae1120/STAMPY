@@ -88,7 +88,7 @@ async function closeRedemption(tx, actor, id, status, note) {
 }
 export async function cancelOwnRedemption(tx, actor, id) {
   reviewer(actor);
-  await one(tx, 'SELECT id FROM reward_redemptions WHERE id=$1 AND account_id=$2', [id, actor.id]);
+  await one(tx, 'SELECT id FROM reward_redemptions WHERE id=$1 AND account_id=$2', [uuid(id), actor.id]);
   return closeRedemption(tx, actor, id, 'cancelled', '리뷰어 취소');
 }
 export async function decideRedemption(tx, actor, id, action, b) {
