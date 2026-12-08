@@ -49,7 +49,7 @@ export const inboxSources = [
 ];
 
 const DEFAULT_STALE_HOURS = 48;
-// Settings are added in 06-D; until then the default applies.
+// Replaced by platform settings in admin-content.mjs (inbox.stale_hours, support.reply_target_hours).
 export const inboxConfig = { staleHours: async () => DEFAULT_STALE_HOURS };
 
 export async function inboxItems(tx, actor, now, onlyKind) {
@@ -64,14 +64,15 @@ export async function inboxItems(tx, actor, now, onlyKind) {
     LEFT JOIN accounts u ON u.id=w.assignee_id WHERE (w.kind, w.target) IN (SELECT * FROM unnest($1::text[], $2::text[]))`,
     [items.map(i => i.kind), items.map(i => i.target)])).rows;
   const byKey = new Map(overlay.map(o => [o.kind + '|' + o.target, o]));
-  const staleMs = (await inboxConfig.staleHours(tx)) * 3600000;
+  const staleMs = {};
+  for (const source of sources) staleMs[source.kind] = (await inboxConfig.staleHours(tx, source.kind)) * 3600000;
   return items.map(item => {
     const o = byKey.get(item.kind + '|' + item.target);
     const snoozed = o?.status === 'snoozed' && Date.parse(o.snoozed_until) > Date.parse(now);
     return { ...item, status: o ? (o.status === 'snoozed' && !snoozed ? 'open' : o.status) : 'open',
       assignee_id: o?.assignee_id ?? null, assignee_name: o?.assignee_name ?? null, priority: o?.priority ?? 'normal',
       note: o?.note ?? '', flag: o?.flag ?? null, snoozed_until: snoozed ? o.snoozed_until : null, version: o?.version ?? 0,
-      stale: !!item.since && Date.parse(now) - Date.parse(item.since) > staleMs };
+      stale: !!item.since && Date.parse(now) - Date.parse(item.since) > staleMs[item.kind] };
   });
 }
 

@@ -2,6 +2,7 @@
 import AdminBusiness from '../business/AdminBusiness';
 import AdminConsole,{sectionFor} from '../admin/Console';
 import {consolePages} from '../admin/pages';
+import PublishedBanners from '../admin/Published';
 import {useEffect,useState} from 'react';
 import {Link,useLocation} from '../router';
 import ReviewerWorkspace from '../reviewer/Workspace';
@@ -74,7 +75,7 @@ export default function Operations(){
     </details>}
     {actor&&<ActionForm button="개발 계정 종료" run={()=>change('/dev/logout',{})}>{null}</ActionForm>}
    </section>}
-   {browse&&<section><h1 className="h1">체험단 모집</h1>{query.get('view')==='recommended'&&!recommended&&<p><Link to="/campaign-ops">맞춤 추천을 보려면 리뷰어 개발 계정을 선택하세요.</Link></p>}<CampaignFilters query={query} key={query.toString()}/>
+   {browse&&<section><h1 className="h1">체험단 모집</h1><PublishedBanners audience={actor?.role==='business'?'business':'reviewer'}/>{query.get('view')==='recommended'&&!recommended&&<p><Link to="/campaign-ops">맞춤 추천을 보려면 리뷰어 개발 계정을 선택하세요.</Link></p>}<CampaignFilters query={query} key={query.toString()}/>
     {recommended?<Recommendations query={filters} saved={bookmarks??new Set()} refresh={refresh} revision={rev}/>:
      campaigns.data?<CampaignResults rows={campaigns.data} map={query.get('view')==='map'} query={query} bookmarks={bookmarks} refresh={refresh}/>:!error&&<p role="status">체험단을 불러오는 중…</p>}
    </section>}

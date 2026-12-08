@@ -5,6 +5,7 @@ import { requireThat } from './validation.mjs';
 import { adjustStock, adminRewards, cancelOwnRedemption, catalog, decideRedemption, myRedemptions, redeem, saveRewardItem, stockHistory } from './rewards.mjs';
 import { addSupportNote, adjustBalance, disputeDetail, disputeEvent, disputes, openDispute, stampAccounts, stampLedger, supportDetail, supportList } from './admin-operations.mjs';
 import './admin-extensions.mjs';
+import { entryDetail, listEntries, listSettings, publicContent, publishEntry, saveEntry, settingHistory, updateSetting } from './admin-content.mjs';
 
 // Phase 06 admin console API. Each route declares the permission the HTTP guard checks before it runs;
 // handlers check any narrower permission themselves.
@@ -51,4 +52,15 @@ export function registerAdminConsoleRoutes(route) {
   admin('POST', /^\/admin\/console\/disputes$/, 'dispute.manage', ({ tx, actor, b }) => openDispute(tx, actor, b));
   admin('GET', /^\/admin\/console\/disputes\/([^/]+)$/, 'dispute.read', ({ tx, actor, m }) => disputeDetail(tx, actor, m[1]));
   admin('POST', /^\/admin\/console\/disputes\/([^/]+)\/events$/, 'dispute.manage', ({ tx, actor, m, b }) => disputeEvent(tx, actor, m[1], b));
+  // CMS and settings
+  route('GET', /^\/content$/, ({ tx, query, now }) => publicContent(tx, query, now), false);
+  admin('GET', /^\/admin\/console\/content$/, 'cms.read', ({ tx, actor, query }) => listEntries(tx, actor, query));
+  admin('POST', /^\/admin\/console\/content$/, 'cms.edit', ({ tx, actor, b }) => saveEntry(tx, actor, b));
+  admin('GET', /^\/admin\/console\/content\/([^/]+)$/, 'cms.read', ({ tx, actor, m }) => entryDetail(tx, actor, m[1]));
+  admin('PATCH', /^\/admin\/console\/content\/([^/]+)$/, 'cms.edit', ({ tx, actor, m, b }) => saveEntry(tx, actor, b, m[1]));
+  admin('POST', /^\/admin\/console\/content\/([^/]+)\/(publish|unpublish|archive)$/, 'cms.publish',
+    ({ tx, actor, m, b }) => publishEntry(tx, actor, m[1], m[2], b));
+  admin('GET', /^\/admin\/console\/settings$/, 'settings.read', ({ tx, actor }) => listSettings(tx, actor));
+  admin('GET', /^\/admin\/console\/settings\/([a-z_.]+)\/history$/, 'settings.read', ({ tx, actor, m }) => settingHistory(tx, actor, m[1]));
+  admin('PATCH', /^\/admin\/console\/settings\/([a-z_.]+)$/, 'settings.manage', ({ tx, actor, m, b }) => updateSetting(tx, actor, m[1], b));
 }

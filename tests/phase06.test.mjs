@@ -264,3 +264,53 @@ test('06-C stamp ledger, reward inventory and redemption, support notes and disp
  await assert.rejects(db.query('DELETE FROM reward_stock_movements'),/append-only/);
  await assert.rejects(db.query('UPDATE support_notes SET message=$1',['변조']),/append-only/);
 });
+
+test('06-D CMS publishes plain-text snapshots and settings are whitelisted and versioned',async t=>{
+ const ctx=await start(t);
+ const {request,login,db}=ctx;
+ await login({ops:'operator',content:'content-admin',manager:'ops-manager',analyst:'analyst',rookie:'rookie'});
+ const entry={kind:'notice',slug:'dev-notice',audience:'reviewer',title:'리뷰 마감 안내',body:[{type:'paragraph',text:'마감 48시간 전에 알림을 보내요.'},
+  {type:'list',items:['체험 완료 후 제출','제공 사실 표시']}],linkUrl:'/experiences'};
+ await request('analyst','/admin/console/content',entry,403);
+ await request('content','/admin/console/content',{...entry,title:'<b>굵게</b>'},422);
+ await request('content','/admin/console/content',{...entry,body:[{type:'paragraph',text:'<script>alert(1)</script>'}]},422);
+ await request('content','/admin/console/content',{...entry,body:[{type:'html',text:'x'}]},422);
+ await request('content','/admin/console/content',{...entry,linkUrl:'javascript:alert(1)'},422);
+ await request('content','/admin/console/content',{...entry,linkUrl:'//evil.example'},422);
+ let e=await request('content','/admin/console/content',entry);
+ assert.equal(e.status,'draft');
+ await request('content','/admin/console/content',entry,409);
+ assert.deepEqual(await request(null,'/content?kind=notice&audience=reviewer'),[]);
+ e=await request('content','/admin/console/content/'+e.id+'/publish',{version:e.version});
+ let shown=await request(null,'/content?kind=notice&audience=reviewer');
+ assert.equal(shown[0].title,'리뷰 마감 안내');
+ assert.deepEqual(await request(null,'/content?kind=notice&audience=business'),[]);
+ // Draft edits do not leak until published again.
+ e=await request('content','/admin/console/content/'+e.id,{...entry,title:'리뷰 마감 안내 (수정)',version:e.version},200,'PATCH');
+ await request('content','/admin/console/content/'+e.id,{...entry,version:1},409,'PATCH');
+ assert.equal((await request(null,'/content?kind=notice&audience=reviewer'))[0].title,'리뷰 마감 안내');
+ e=await request('content','/admin/console/content/'+e.id+'/publish',{version:e.version});
+ assert.equal((await request(null,'/content?kind=notice&audience=reviewer'))[0].title,'리뷰 마감 안내 (수정)');
+ assert.equal((await request('content','/admin/console/content/'+e.id)).versions.length,2);
+ e=await request('content','/admin/console/content/'+e.id+'/archive',{version:e.version});
+ assert.deepEqual(await request(null,'/content?kind=notice&audience=reviewer'),[]);
+ await request('content','/admin/console/content/'+e.id,{...entry,version:e.version},409,'PATCH');
+ await assert.rejects(db.query('DELETE FROM cms_entry_versions'),/append-only/);
+ // Settings: read for managers, change only with settings.manage, a reason and the current version.
+ const list=await request('manager','/admin/console/settings');
+ const flag=list.find(s=>s.key==='reward.redemption_enabled');
+ assert.equal(flag.value,true);
+ await request('manager','/admin/console/settings/reward.redemption_enabled',{value:false,version:flag.version,reason:'정책 검토'},403,'PATCH');
+ await request('ops','/admin/console/settings/unknown.key',{value:1,version:1,reason:'x'},422,'PATCH');
+ await request('ops','/admin/console/settings/inbox.stale_hours',{value:0,version:1,reason:'범위 밖'},422,'PATCH');
+ await request('ops','/admin/console/settings/reward.redemption_enabled',{value:'no',version:1,reason:'형식 오류'},422,'PATCH');
+ await request('ops','/admin/console/settings/reward.redemption_enabled',{value:false,version:flag.version,reason:'교환 정책 승인 전 중지'},200,'PATCH');
+ await request('ops','/admin/console/settings/reward.redemption_enabled',{value:true,version:flag.version,reason:'중복'},409,'PATCH');
+ assert.equal((await request('ops','/admin/console/settings/reward.redemption_enabled/history')).length,2);
+ await request('ops','/admin/console/rewards',{id:'paused-item',name:'중지 확인',cost:1,perAccountLimit:null,active:true});
+ await request('ops','/admin/console/rewards/paused-item/stock',{delta:1,reason:'입고',idempotencyKey:'paused-stock-1'});
+ await request('ops','/admin/console/stamps/adjust',{accountId:'rookie',amount:2,reason:'중지 확인용',idempotencyKey:'paused-adjust-1'});
+ const paused=await request('rookie','/reviewer/rewards/paused-item/redeem',{idempotencyKey:'paused-redeem-1'},409);
+ assert.equal(paused.code,'REDEMPTION_PAUSED');
+ assert.equal((await request('rookie','/reviewer/rewards')).enabled,false);
+});

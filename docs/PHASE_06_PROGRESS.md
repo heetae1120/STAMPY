@@ -4,7 +4,7 @@
 
 ## 현재 단계
 
-06-C 완료 · 다음 06-D(CMS·운영 설정)
+06-D 완료 · 다음 06-E(관리자 권한·감사 로그)
 
 ## 인수인계 분석 (작업 시작 시점, main `7ce5a9b`)
 
@@ -58,9 +58,16 @@ Phase 05 의존성 처리 원칙: 06-C에서 리워드 상품·재고·교환·�
 - 화면: `app/admin/Rewards.tsx`(교환 처리, 상품·재고, 원장·보정), `app/admin/Support.tsx`(문의 답변·내부 메모, 분쟁)
 - 개발용 예시 리워드 1개(`dev-sample-voucher`)를 `seedDevelopmentRewards`로 개발 서버에만 추가. 재고도 이동 기록으로 입고
 
+### 06-D
+- `server/migrations/007_cms_settings.sql`: `cms_entries`(초안·게시 스냅샷·보관), `cms_entry_versions`, `platform_settings`, `platform_setting_versions`(수정·삭제 불가)
+- `server/admin-content.mjs`: 본문은 문단·소제목·목록 블록의 일반 글만 허용(HTML 태그·`javascript:` 거부). 링크는 HTTPS나 사이트 안 경로만. 게시하면 그 시점 스냅샷이 고정되고, 이후 수정은 다시 게시할 때만 노출. 작성(`cms.edit`)과 게시(`cms.publish`) 권한 분리
+- 운영 설정은 허용된 4개 키만 타입·범위 검사 후 변경(`settings.manage`, 사유와 현재 버전 필요). 작업함 오래 대기 기준, 문의 답변 목표 시간, 리뷰어 교환 허용, 재고 부족 기준이 실제 동작에 반영됨
+- 공개 API `GET /content?kind=&audience=`(게시 스냅샷만). 로컬 체험단 목록에 게시된 배너를 일반 글로 표시
+- 화면: `app/admin/Content.tsx`, `app/admin/Settings.tsx`, `app/admin/Published.tsx`
+
 ## 남은 작업
 
-06-D ~ 06-F (위 계획). 리뷰어 화면의 리워드샵·교환 내역은 아직 공개 데모 경로를 씁니다(API는 준비됨, 화면 연결은 Phase 07 후보).
+06-E ~ 06-F (위 계획). 리뷰어 화면의 리워드샵·교환 내역은 아직 공개 데모 경로를 씁니다(API는 준비됨, 화면 연결은 Phase 07 후보).
 
 ## 설계 결정
 
@@ -74,7 +81,7 @@ Phase 05 의존성 처리 원칙: 06-C에서 리워드 상품·재고·교환·�
 
 | 명령 | 결과 |
 | --- | --- |
-| `npm run test:phase06` | 4/4 통과 (06-A, 06-B 작업함, 06-B 결정, 06-C) |
+| `npm run test:phase06` | 5/5 통과 (06-A, 06-B 작업함, 06-B 결정, 06-C, 06-D) |
 | `npm run test:phase02`, `test:phase03`, `test:phase04` | 통과 |
 | `npm run test:business-browser`, `test:reviewer-browser` | 통과 (`STAMPY_CHROME`=no-sandbox Chromium 래퍼) |
 | `npm run typecheck` | 통과 |
@@ -87,4 +94,4 @@ Phase 05 의존성 처리 원칙: 06-C에서 리워드 상품·재고·교환·�
 
 ## 다음 작업
 
-06-D CMS·운영 설정
+06-E 관리자 권한 관리와 감사 로그
