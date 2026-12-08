@@ -27,8 +27,11 @@ interface CampaignAnalytics {
  previousCampaign:null|{id:string;title:string;recruit_start:string;rates:Rates;comparison:Record<string,Comparison>};
  costs:{records:{id:string;category:string;basis:string;amount:number;memo:string;created_at:string}[];total:number;byCategory:Record<string,number>;
   hasEstimate:boolean;perApprovedPerson:number|null;perApprovedContent:number|null;notice:string};
+ recommendations:Recommendation[];recommendationVersion:string;
  notes:string[];
 }
+interface Recommendation {id:string;level:'warn'|'good'|'info';title:string;reason:string;evidence:{label:string;value:string}[];action?:{type:'clone';quota:number;label:string}}
+interface ReportFile {id:string;kind:string;kindLabel:string;title:string;campaignIds:string[];metricVersion:string;dataAsOf:string;createdAt:string;pdfStatus:'ready'|'failed'|null;downloads:number}
 const kinds:Record<string,string>={visit:'방문형',delivery:'배송형',editorial:'기자단'};
 const presets:Record<string,string>={'30d':'최근 30일','7d':'최근 7일',this_month:'이번 달',last_month:'지난달',this_week:'이번 주',last_week:'지난주','3m':'최근 3개월',all:'전체 기간',custom:'직접 선택'};
 const costCategories:Record<string,string>={product:'제공 상품·메뉴',operation:'운영',other:'기타'};
@@ -42,6 +45,55 @@ function useExport(){
    catch(e){setMessage(e instanceof LocalError?e.message:'내보내기에 실패했어요.');}
  }
  return {message,run};
+}
+// Binary download (PDF/CSV report files). Errors come back as JSON and are shown, never replaced by a local file.
+async function download(path:string){
+ const response=await fetch('/api/v1'+path);
+ if(!response.ok){const p=await response.json().catch(()=>null);throw new LocalError(response.status,p?.error?.message??'내려받지 못했어요.',{});}
+ const name=decodeURIComponent((response.headers.get('content-disposition')??'').split("''")[1]??'stampy-report');
+ const url=URL.createObjectURL(await response.blob());
+ const link=document.createElement('a');link.href=url;link.download=name;link.click();
+ setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+const levelText={warn:'주의',good:'좋음',info:'참고'};
+function Recommendations({id,items,version}:{id:string;items:Recommendation[];version:string}){
+ return <Panel title="다음 캠페인을 위한 제안">
+   <p className="an-period">이 캠페인의 기록만으로 계산한 규칙 기반 제안이에요. 리뷰 내용의 긍정·부정이나 평점은 기준으로 쓰지 않아요. 자동으로 적용되지 않아요.</p>
+   <ul className="an-recs">{items.map(r=><li key={r.id}>
+     <p><span className="an-severity" data-level={r.level}>{levelText[r.level]}</span> <strong>{r.title}</strong></p>
+     <p>{r.reason}</p>
+     <p className="an-period">근거: {r.evidence.map(e=>e.label+' '+e.value).join(' · ')}</p>
+     {r.action&&<Link to={'/business/campaigns/'+id+'?tab=clone&quota='+r.action.quota}>{r.action.label}</Link>}
+   </li>)}</ul>
+   <p className="an-period">제안 규칙 버전 {version}</p>
+ </Panel>;
+}
+// Saved report snapshots. Each report keeps the numbers from the moment it was made.
+export function ReportFiles({campaignId,create,revision=0}:{campaignId?:string;create?:{label:string;body:Record<string,unknown>}[];revision?:number}){
+ const [tick,setTick]=useState(0);
+ const [message,setMessage]=useState('');
+ const [busy,setBusy]=useState('');
+ const state=useBusinessData<{items:ReportFile[];limits:{generate:{count:number;minutes:number};download:{count:number;minutes:number}}}>(
+   '/business/report-files'+(campaignId?'?campaign_id='+campaignId:''),revision+tick);
+ async function run(key:string,task:()=>Promise<string>){
+   setBusy(key);setMessage('');
+   try{setMessage(await task());}catch(e){setMessage(e instanceof LocalError?e.message:'처리하지 못했어요.');}
+   finally{setBusy('');setTick(t=>t+1);}
+ }
+ return <Panel title="결과 보고서" actions={create&&<div className="an-actions">{create.map(c=><button key={c.label} type="button" disabled={!!busy}
+     onClick={()=>run(c.label,async()=>{const r=await api<ReportFile>('/business/report-files',c.body);return r.title+'을(를) 만들었어요.';})}>{c.label}</button>)}</div>}>
+   <p className="an-period">보고서는 만든 시각의 수치를 그대로 저장해요. 공개 링크는 없고, 같은 사업자 계정에서만 열 수 있어요.</p>
+   {message&&<p role="status" className="an-period">{message}</p>}
+   <DataState state={state}>{d=>d.items.length?<div className="an-scroll"><table className="an-table"><caption>최근 보고서 {d.items.length}개 · 내려받기는 {d.limits.download.minutes}분에 {d.limits.download.count}번까지</caption>
+     <thead><tr><th scope="col">보고서</th><th scope="col">데이터 기준</th><th scope="col">내려받기</th></tr></thead>
+     <tbody>{d.items.map(r=><tr key={r.id}><td>{r.title}<br/><small className="an-period">{r.kindLabel} · {r.metricVersion}</small></td>
+       <td>{new Date(r.dataAsOf).toLocaleString('ko-KR',{timeZone:'Asia/Seoul'})}</td>
+       <td><div className="an-actions">
+         <button type="button" disabled={!!busy} onClick={()=>run(r.id+'pdf',async()=>{await download('/business/report-files/'+r.id+'/pdf');return 'PDF를 내려받았어요.';})}>
+           {busy===r.id+'pdf'?'PDF 만드는 중…':'PDF'}</button>
+         <button type="button" disabled={!!busy} onClick={()=>run(r.id+'csv',async()=>{await download('/business/report-files/'+r.id+'/csv');return 'CSV를 내려받았어요.';})}>CSV</button>
+       </div></td></tr>)}</tbody></table></div>:<p className="an-empty">아직 만든 보고서가 없어요.</p>}</DataState>
+ </Panel>;
 }
 function Durations({d}:{d:Durations}){
  return <dl className="an-counts">
@@ -112,6 +164,8 @@ export function BusinessAnalytics({query}:{query:URLSearchParams}){
            <td>{rate(c.rates.mission_completion)}</td><td>{rate(c.rates.on_time_rate)}</td></tr>)}</tbody></table></div>:<p className="an-empty">캠페인이 없어요.</p>}
      </Panel>
      {compareIds&&<CompareView ids={compareIds}/>}
+     <ReportFiles create={[{label:'이 기간 보고서 만들기',body:{kind:'period',period:params.get('period'),from:params.get('from'),to:params.get('to'),cohort:params.get('cohort')}},
+       ...(compareIds?[{label:'비교 보고서 만들기',body:{kind:'comparison',campaignIds:compareIds.split(',')}}]:[])]}/>
      <Notes items={[...d.notes,'지표 기준 버전 '+d.metricVersion+' · 집계 시각 '+new Date(d.dataAsOf).toLocaleString('ko-KR',{timeZone:'Asia/Seoul'})]}/>
    </>}</DataState>
  </>;
@@ -174,6 +228,9 @@ export function CampaignAnalyticsView({id,revision,refresh}:{id:string;revision:
      </ConsoleForm>
      <p className="an-period">입력한 기록은 수정·삭제할 수 없어요. 잘못 입력했으면 음수 금액으로 정정 기록을 추가하세요.</p>
    </Panel>
+   <Recommendations id={id} items={d.recommendations} version={d.recommendationVersion}/>
+   <ReportFiles campaignId={id} revision={revision} create={[{label:'중간 보고서 만들기',body:{kind:'interim',campaignIds:[id]}},
+     ...(['completed','archived'].includes(d.campaign.state)?[{label:'최종 결과 보고서 만들기',body:{kind:'final',campaignIds:[id]}}]:[])]}/>
    <Notes items={[...d.notes,'지표 기준 버전 '+d.metricVersion]}/>
  </>}</DataState>;
 }

@@ -426,3 +426,151 @@ test('07-E data quality findings appear in the work inbox without being repaired
   // Without analytics.read the source is not visible at all.
   assert.equal((await ctx.raw('content', '/admin/console/inbox?kind=data_quality')).data.items?.length ?? 0, 0);
 });
+
+test('07-F reports: snapshots, real PDF, CSV, org isolation, limits, recommendations and clone audit', async t => {
+  const { execFileSync } = await import('node:child_process');
+  const { mkdtempSync, writeFileSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const { chromePath } = await import('../server/reports/pdf.mjs');
+  const ctx = await start(t);
+  const { db, request, raw, login, at, clock } = ctx;
+  await login({ ops: 'operator', analyst: 'analyst', reward: 'reward-admin', rookie: 'rookie', active: 'active', excellent: 'excellent',
+    owner: 'active-business', other: 'new-business' });
+  const first = await standardCampaign(ctx);
+  const second = await standardCampaign(ctx, { title: '=HYPERLINK("x") <b>두 번째</b>' }, 100);
+  clock.now = new Date(at(140));
+  const id = first.campaign.id, id2 = second.campaign.id;
+
+  // Recommendations come with the analytics response; with 2 valid applicants the data is "insufficient".
+  const detail = await request('owner', '/business/analytics/campaigns/' + id);
+  assert.equal(detail.recommendationVersion, 'rec-2026.12-v1');
+  assert.deepEqual(detail.recommendations.map(r => r.id), ['partial', 'insufficient']);
+  assert(detail.recommendations.every(r => r.evidence.length > 0));
+
+  // Generation rules.
+  await request('owner', '/business/report-files', { kind: 'final', campaignIds: [id] }, 422);
+  await request('owner', '/business/report-files', { kind: 'comparison', campaignIds: [id] }, 422);
+  await request('owner', '/business/report-files', { kind: 'interim', campaignIds: [id, id2] }, 422);
+  await request('owner', '/business/report-files', { kind: 'weekly', campaignIds: [id] }, 422);
+  await request('other', '/business/report-files', { kind: 'interim', campaignIds: [id] }, 404);
+  await request('rookie', '/business/report-files', { kind: 'interim', campaignIds: [id] }, 403);
+  await request('ops', '/business/report-files', { kind: 'interim', campaignIds: [id] }, 403);
+
+  const interim = await request('owner', '/business/report-files', { kind: 'interim', campaignIds: [id2] });
+  assert.match(interim.id, /^[0-9a-f-]{36}$/);
+  assert.equal(interim.metricVersion, 'kpi-2026.12-v1');
+  assert.equal(interim.pdfStatus, null);
+  const cmp = await request('owner', '/business/report-files', { kind: 'comparison', campaignIds: [id, id2] });
+  const period = await request('owner', '/business/report-files', { kind: 'period', period: 'all' });
+  assert.deepEqual([...period.campaignIds].sort(), [id, id2].sort());
+
+  // Finish the first campaign, then a final report is allowed.
+  const exp = (action, extra = {}) => request('ops', '/manage/applications/' + first.applications.active.id + '/experience', { action, reason: '노쇼 처리', ...extra });
+  await exp('scheduled', { scheduledAt: at(12) });
+  await exp('no_show');
+  let c = (await request('ops', '/manage/campaigns/' + id)).campaign;
+  for (const s of ['reviewing', 'completed']) c = await request('ops', '/manage/campaigns/' + id + '/state', { state: s, version: c.version, reason: '완료' });
+  const final = await request('owner', '/business/report-files', { kind: 'final', campaignIds: [id] });
+
+  // Snapshot content: aggregate numbers only, frozen at generation time.
+  const full = await request('owner', '/business/report-files/' + interim.id);
+  const s = full.snapshot;
+  assert.equal(s.campaigns[0].counts.approved, 1);
+  assert.equal(s.campaigns[0].approvedContents, 2);
+  assert.equal(s.organization.length > 0, true);
+  const text = JSON.stringify(full);
+  for (const leak of ['rookie', 'excellent', 'blog.example.test', 'reviewer_id', 'unit_cost']) assert(!text.includes(leak), 'snapshot leaks ' + leak);
+  await request('owner', '/business/campaigns/' + id2 + '/costs', { category: 'product', basis: 'actual', amount: 50000, idempotencyKey: 'rep-cost-001' });
+  assert.equal((await request('owner', '/business/report-files/' + interim.id)).snapshot.campaigns[0].costs.total, 0, 'snapshot does not change');
+  await assert.rejects(db.query('UPDATE generated_reports SET kind=$1', ['final']));
+  const cmpFull = await request('owner', '/business/report-files/' + cmp.id);
+  assert.equal(cmpFull.snapshot.comparison.weighted.approval_rate, 100);
+
+  // Isolation: other org gets 404 for every report route; ids are random UUIDs.
+  for (const p of ['', '/pdf', '/csv']) assert.equal((await raw('other', '/business/report-files/' + interim.id + p)).status, 404, p);
+  assert.equal((await request('other', '/business/report-files')).items.length, 0);
+  assert.equal((await raw('rookie', '/business/report-files/' + interim.id)).status, 403);
+  assert.equal((await raw(null, '/business/report-files/' + interim.id + '/pdf')).status, 401);
+  assert.equal((await raw('owner', '/business/report-files/not-a-uuid')).status, 422);
+  const list = await request('owner', '/business/report-files?campaign_id=' + id2);
+  assert.deepEqual(list.items.map(r => r.id).sort(), [interim.id, cmp.id, period.id].sort());
+
+  // CSV: long format, BOM, formula guard, download event and audit.
+  const csv = await raw('owner', '/business/report-files/' + cmp.id + '/csv');
+  assert.equal(csv.status, 200);
+  assert.match(csv.headers.get('content-type'), /^text\/csv/);
+  assert.match(csv.headers.get('content-disposition'), /^attachment; filename\*=UTF-8''stampy-report-comparison-/);
+  assert(csv.text.startsWith('﻿"구분","종류","항목","값","단위","분자","분모"'));
+  assert(csv.text.includes(`"캠페인 · =HYPERLINK(""x"") <b>두 번째</b>","rate"`), 'quotes are doubled inside cells');
+  assert(csv.text.includes('"비교 · 가중 평균","rate","리뷰 승인율","100","%"'));
+
+  // PDF without a browser: 503, failure recorded, nothing stored as ready.
+  const saved = process.env.STAMPY_CHROME;
+  process.env.STAMPY_CHROME = '/nonexistent/chromium';
+  try {
+    const failed = await raw('owner', '/business/report-files/' + final.id + '/pdf');
+    assert.equal(failed.status, 503);
+    assert.equal(failed.data.code, 'PDF_UNAVAILABLE');
+  } finally { if (saved === undefined) delete process.env.STAMPY_CHROME; else process.env.STAMPY_CHROME = saved; }
+  assert.deepEqual((await db.query('SELECT status FROM report_renders WHERE report_id=$1', [final.id])).rows.map(r => r.status), ['failed']);
+
+  if (!chromePath()) t.diagnostic('Chromium not found: real PDF rendering not verified in this run');
+  else {
+    const pdf = await raw('owner', '/business/report-files/' + interim.id + '/pdf');
+    assert.equal(pdf.status, 200, pdf.text);
+    assert.equal(pdf.headers.get('content-type'), 'application/pdf');
+    assert.equal(pdf.bytes.subarray(0, 5).toString(), '%PDF-');
+    const dir = mkdtempSync(join(tmpdir(), 'stampy-pdf-test-'));
+    const file = join(dir, 'report.pdf');
+    writeFileSync(file, pdf.bytes);
+    const tool = (cmd, args) => { try { return execFileSync(cmd, args, { encoding: 'utf8' }); } catch (e) { return e.code === 'ENOENT' ? null : (() => { throw e; })(); } };
+    const words = tool('pdftotext', ['-layout', file, '-']);
+    if (words === null) t.diagnostic('pdftotext missing: PDF text not verified');
+    else {
+      for (const expected of ['중간 보고서', '<b>두 번째</b>', '선정자 대비 승인 완료율', '지표 정의', 'kpi-2026.12-v1', '2차 마케팅'])
+        assert(words.includes(expected), 'PDF text has ' + expected);
+      for (const leak of ['rookie', 'blog.example.test']) assert(!words.includes(leak), 'PDF leaks ' + leak);
+    }
+    const info = tool('pdfinfo', [file]);
+    if (info) assert.match(info, /Page size:\s+595\.\d+ x 841\.\d+ pts \(A4\)/);
+    const fonts = tool('pdffonts', [file]);
+    if (fonts) assert.match(fonts, /Pretendard\S*\s+.*\byes\b/i, 'Pretendard is embedded');
+    // The second download is served from the stored render.
+    if (process.env.STAMPY_PDF_SAMPLE) writeFileSync(process.env.STAMPY_PDF_SAMPLE, pdf.bytes);
+    const again = await raw('owner', '/business/report-files/' + interim.id + '/pdf');
+    assert.equal(again.status, 200);
+    assert.equal(Buffer.compare(again.bytes, pdf.bytes), 0);
+    assert.deepEqual((await db.query('SELECT status FROM report_renders WHERE report_id=$1', [interim.id])).rows.map(r => r.status), ['ready']);
+    // A comparison and a period PDF render too.
+    assert.equal((await raw('owner', '/business/report-files/' + cmp.id + '/pdf')).status, 200);
+    assert.equal((await raw('owner', '/business/report-files/' + period.id + '/pdf')).status, 200);
+  }
+  const downloads = (await db.query('SELECT format,count(*)::int AS n FROM report_download_events GROUP BY 1 ORDER BY 1')).rows;
+  assert.equal(downloads.find(d => d.format === 'csv').n, 1);
+  assert.equal((await db.query("SELECT count(*)::int AS n FROM audit_events WHERE action='report.download'")).rows[0].n,
+    downloads.reduce((sum, d) => sum + d.n, 0));
+  assert.equal((await db.query("SELECT count(*)::int AS n FROM audit_events WHERE action='report.generate'")).rows[0].n, 4);
+
+  // Admin history: report.read only, metadata only.
+  const history = await request('analyst', '/admin/console/reports');
+  assert.equal(history.items.length, 4);
+  assert(!('snapshot' in history.items[0]));
+  await request('reward', '/admin/console/reports', undefined, 403);
+  await request('owner', '/admin/console/reports', undefined, 403);
+  await request('rookie', '/admin/console/reports', undefined, 403);
+
+  // Rate limits: downloads per actor, generation per organization.
+  for (let i = downloads.reduce((sum, d) => sum + d.n, 0); i < 30; i++) await request('owner', '/business/report-files/' + cmp.id + '/csv');
+  assert.equal((await raw('owner', '/business/report-files/' + cmp.id + '/csv')).status, 429);
+  for (let i = 4; i < 20; i++) await request('owner', '/business/report-files', { kind: 'interim', campaignIds: [id2] });
+  assert.equal((await raw('owner', '/business/report-files', { kind: 'interim', campaignIds: [id2] })).status, 429);
+
+  // Clone from a recommendation is still a normal, audited draft the business edits.
+  const clone = await request('owner', '/business/campaigns/' + id + '/clone', { title: '재진행', recruit_start: at(200), quota: 2 });
+  assert.equal(clone.state, 'draft');
+  const log = (await db.query("SELECT campaign_id,target,changes FROM audit_events WHERE action='campaign.clone'")).rows;
+  assert.equal(log.length, 1);
+  assert.equal(log[0].campaign_id, clone.id);
+  assert.equal(log[0].target, id);
+});

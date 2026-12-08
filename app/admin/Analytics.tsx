@@ -128,10 +128,25 @@ function Section({d,session,refresh}:{d:Data;session:ConsoleSession;refresh:()=>
  return null;
 }
 
+interface ReportRow {id:string;kind:string;kindLabel:string;organization:string;title:string;metric_version:string;data_as_of:string;created_at:string;
+ pdf_status:string|null;failed_renders:number;pdf_downloads:number;csv_downloads:number}
+// Business report history (metadata only; the snapshot contents stay with the business).
+function ReportHistory({revision}:{revision:number}){
+ const state=useBusinessData<{items:ReportRow[]}>('/admin/console/reports',revision);
+ const kst=(v:string)=>new Date(v).toLocaleString('ko-KR',{timeZone:'Asia/Seoul'});
+ return <Panel title="사업자 결과 보고서 이력"><DataState state={state}>{d=>d.items.length?<div className="an-scroll"><table className="an-table">
+   <caption>최근 100건. 보고서 내용은 사업자만 열 수 있고 여기에는 생성·다운로드 기록만 보여요.</caption>
+   <thead><tr><th scope="col">보고서</th><th scope="col">사업자</th><th scope="col">생성</th><th scope="col">PDF</th><th scope="col">다운로드(PDF·CSV)</th></tr></thead>
+   <tbody>{d.items.map(r=><tr key={r.id}><td>{r.title}<br/><small className="ac-note">{r.kindLabel} · {r.metric_version}</small></td><td>{r.organization}</td>
+     <td>{kst(r.created_at)}</td><td>{r.pdf_status==='ready'?'생성됨':r.pdf_status==='failed'?'실패':'미생성'}{r.failed_renders>0&&' · 실패 '+r.failed_renders+'회'}</td>
+     <td>{r.pdf_downloads} · {r.csv_downloads}</td></tr>)}</tbody></table></div>:<p className="an-empty">아직 만든 보고서가 없어요.</p>}</DataState></Panel>;
+}
+
 export default function Analytics({query,revision,refresh,session}:{query:URLSearchParams;revision:number;refresh:()=>void;session:ConsoleSession}){
  const section=query.get('section')??'growth', period=query.get('period')??'30d';
- const visible=Object.keys(SECTION_LABELS).filter(s=>s!=='costs'||can(session,'cost.read'));
- const state=useBusinessData<Data>('/admin/console/analytics?section='+section+'&period='+period,revision);
+ const visible=[...Object.keys(SECTION_LABELS).filter(s=>s!=='costs'||can(session,'cost.read')),...(can(session,'report.read')?['reports']:[])];
+ const reports=section==='reports';
+ const state=useBusinessData<Data>(reports?'':'/admin/console/analytics?section='+section+'&period='+period,revision);
  const [message,setMessage]=useState('');
  const go=(next:Record<string,string>)=>{const q=new URLSearchParams(query);for(const [k,v] of Object.entries(next))q.set(k,v);navigate('/admin/analytics?'+q);};
  async function exportCsv(){
@@ -141,15 +156,16 @@ export default function Analytics({query,revision,refresh,session}:{query:URLSea
  }
  return <>
   <h1 className="h1">분석 센터</h1>
-  <nav className="ac-seg" aria-label="분석 영역">{visible.map(s=><Link key={s} to={'/admin/analytics?section='+s+'&period='+period} aria-current={s===section?'true':undefined}>{SECTION_LABELS[s]}</Link>)}</nav>
-  <div className="an-filters"><label>기간<select value={period} onChange={e=>go({period:e.target.value})}>
+  <nav className="ac-seg" aria-label="분석 영역">{visible.map(s=><Link key={s} to={'/admin/analytics?section='+s+'&period='+period} aria-current={s===section?'true':undefined}>{SECTION_LABELS[s]??'보고서 이력'}</Link>)}</nav>
+  {reports?<ReportHistory revision={revision}/>:<>
+  {!reports&&<div className="an-filters"><label>기간<select value={period} onChange={e=>go({period:e.target.value})}>
     {Object.entries(presets).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></label>
     {can(session,'analytics.export')&&<button type="button" className="btn btn-sm" onClick={exportCsv}>이 화면 CSV</button>}
-    {message&&<span role="status" className="ac-note">{message}</span>}</div>
+    {message&&<span role="status" className="ac-note">{message}</span>}</div>}
   <DataState state={state} retry={refresh}>{d=><>
    <PeriodNote period={d.period}/>
    <Panel title={SECTION_LABELS[d.section]} actions={d.section==='quality'?<Badge tone="info">자동 수정 없음</Badge>:undefined}><Section d={d} session={session} refresh={refresh}/></Panel>
    <Notes items={[...d.notes,'지표 기준 버전 '+d.metricVersion+' · 집계 시각 '+new Date(d.dataAsOf).toLocaleString('ko-KR',{timeZone:'Asia/Seoul'})]}/>
-  </>}</DataState>
+  </>}</DataState></>}
  </>;
 }

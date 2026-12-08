@@ -131,7 +131,8 @@ export function CampaignWork({id,query,refresh,revision,brands,venues,meta}:{id:
       navigate(root+saved.id+'?tab=edit');refresh();
     }}><Field label="새 캠페인명" name="title" value={c.title+' 재진행'} required/>
       <Field label="새 모집 시작 (KST)" name="recruit_start" type="datetime-local" required/>
-      <Field label="새 모집 인원" name="quota" type="number" value={c.quota} required/>
+      <Field label="새 모집 인원" name="quota" type="number" value={Number(query.get('quota'))>0?Number(query.get('quota')):c.quota} required/>
+      {query.get('quota')&&<p>성과 분석 제안에 따라 모집 인원을 채워 두었어요. 저장 전에 직접 확인해 주세요.</p>}
     </ActionForm>
    </Section>}
  </>}</DataState>;

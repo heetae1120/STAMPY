@@ -4,7 +4,7 @@
 
 ## 현재 단계
 
-07-E 완료 → 07-F 진행 중
+07-F 완료 → 07-G 진행 중
 
 | 단계 | 상태 |
 | --- | --- |
@@ -13,7 +13,7 @@
 | 07-C 사업자 캠페인 분석 | 구현 및 검증 완료 |
 | 07-D 리뷰어 개인 분석 | 구현 및 검증 완료 |
 | 07-E 관리자 분석 센터·비용 | 구현 및 검증 완료 |
-| 07-F PDF/CSV 리포트·재진행 추천 | 진행 중 |
+| 07-F PDF/CSV 리포트·재진행 추천 | 구현 및 검증 완료 |
 | 07-G 접근·성능·통합 테스트, 문서 | 미착수 |
 
 ## 07-A Phase 05 점검 결과
@@ -85,6 +85,22 @@ Phase 05(리워드샵) 보고서·`AGENTS.md`는 저장소에 없다. 리워드 
 - `tests/admin-browser.test.mjs`: 최고 관리자 메뉴 기대값에 `/admin/analytics` 추가
 - 문서: `ADMIN_ANALYTICS.md`, `REWARD_COST_ANALYTICS.md`, `DATA_QUALITY_POLICY.md`
 
+## 07-F 변경 파일
+
+- `server/http-results.mjs` (신규): `FileResult`(바이너리 응답), `AfterCommit`(커밋 뒤 실행). `server/http.mjs`가 처리
+- `server/reports/pdf.mjs` (신규): 로컬 Chromium DevTools 프로토콜로 A4 PDF, 동시 2건·30초 제한, 없으면 503
+- `server/reports/template.mjs` (신규): 스냅샷 → 이스케이프된 HTML, Pretendard 내장
+- `server/reports/recommend.mjs` (신규): 규칙 기반 재진행 제안 `rec-2026.12-v1`
+- `server/reports/reports.mjs` (신규): 보고서 생성·목록·스냅샷·PDF·CSV, 다운로드 기록·한도, 운영자 이력
+- `server/analytics/business.mjs`: 캠페인 분석 응답에 `recommendations`
+- `server/business-campaigns.mjs`: 복제 감사 로그 `campaign.clone`
+- `server/admin-console.mjs`: `GET /admin/console/reports`(`report.read`)
+- `app/business/Analytics.tsx`: 제안 패널, 결과 보고서 패널, 기간·비교 보고서 만들기; `Work.tsx`: 복제 화면 `quota` 미리 채움
+- `app/admin/Analytics.tsx`: 보고서 이력 탭; `app/analytics/analytics.css`: `an-recs`
+- 문서: `REPORT_GENERATION.md`, `REPORT_ACCESS_POLICY.md`
+
+07-F 중 발견해 고친 것: `/admin/console/reports` 핸들러가 운영자 여부를 직접 검사하지 않아 사업자 계정이 전체 이력을 볼 수 있었다(Phase 06 전수 권한 테스트가 발견). 핸들러에 `requirePermission(actor,'report.read')`를 넣고 07-F 테스트에도 사업자·리뷰어 403을 추가했다.
+
 ## 설계 결정
 
 - 새 권한 5개는 기존 역할에 마이그레이션으로 부여: SUPER_ADMIN 전부, OPERATIONS_MANAGER·ANALYST는 분석·내보내기·보고서 이력, CAMPAIGN_MANAGER는 분석 보기, REWARD_MANAGER는 분석 보기와 비용 보기·등록.
@@ -100,7 +116,7 @@ Phase 05(리워드샵) 보고서·`AGENTS.md`는 저장소에 없다. 리워드 
 | `npm run test:phase02`, `test:phase03` | 통과 |
 | `npm run test:phase04` | 2/2 통과 (009 마이그레이션 적용 포함) |
 | `npm run test:phase06` | 8/8 통과 |
-| `npm run test:phase07` | 9/9 통과 (07-A 2, 07-B 3, 07-C 1, 07-D 1, 07-E 2) |
+| `npm run test:phase07` | 10/10 통과 (07-A 2, 07-B 3, 07-C 1, 07-D 1, 07-E 2, 07-F 1 — 실제 Chromium PDF를 pdftotext·pdfinfo·pdffonts로 확인) |
 | `npm run test:phase06` | 8/8 통과 (07-E 라우트 포함 전수 점검) |
 | `npm run test:admin-browser` | 1/1 통과 (분석 센터 포함) |
 | `npm run test:reviewer-browser` | 1/1 통과 (07-D 이후 회귀) |
@@ -112,4 +128,4 @@ Phase 05(리워드샵) 보고서·`AGENTS.md`는 저장소에 없다. 리워드 
 
 ## 다음
 
-07-F: 리포트 스냅샷, 실제 PDF(헤드리스 Chromium), 다운로드 이력, 재진행 추천, 캠페인 복제 연결.
+07-G: 접근·격리 통합 테스트, 성능 점검, 분석 화면 브라우저 테스트, 문서 정리, 최종 보고.

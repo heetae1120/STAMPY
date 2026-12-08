@@ -6,6 +6,7 @@ import { bucketLabels, bucketUnit, kstDay, resolvePeriod } from './period.mjs';
 import { applicationRows, campaignBreakdown, channelBreakdown, compareCounts, compareRates, eventCounts, funnel, METRIC_VERSION, METRICS,
   metricsFor, trends } from './kpi.mjs';
 import { csvText, fixed, queryParams, recordExport } from './exports.mjs';
+import { recommend, RECOMMENDATION_VERSION } from '../reports/recommend.mjs';
 
 // Business campaign analytics. Every query is scoped to the caller's organization; a campaign of another
 // organization answers 404 so ids cannot be probed. Reviewer identity, contact data, internal operator notes and
@@ -126,7 +127,7 @@ export async function businessCampaignAnalytics(tx, actor, id, now) {
   const prevM = prevC && metricsFor(await applicationRows(tx, [prevC.id]), prevC.quota, now);
   const costs = await campaignCosts(tx, org, c.id);
   const contents = await approvedContents(tx, c.id);
-  return {
+  const result = {
     metricVersion: METRIC_VERSION, dataAsOf: now, campaign: c, metrics: businessMetrics(),
     counts: pick(m.counts, COUNT_KEYS), rates: visibleRates(m.rates), durations: m.durations,
     partial: !['completed', 'cancelled', 'archived'].includes(c.state),
@@ -140,6 +141,7 @@ export async function businessCampaignAnalytics(tx, actor, id, now) {
       notice: '사업자가 직접 입력한 비용 기준 추정치예요. 매출·광고 수익률(ROAS·ROI)은 계산하지 않아요.' },
     notes: NOTES,
   };
+  return { ...result, recommendations: recommend(result), recommendationVersion: RECOMMENDATION_VERSION };
 }
 
 export async function compareCampaigns(tx, actor, query, now) {
