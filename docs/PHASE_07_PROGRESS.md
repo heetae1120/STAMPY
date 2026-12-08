@@ -4,13 +4,13 @@
 
 ## 현재 단계
 
-07-A 완료 → 07-B 진행 중
+07-B 완료 → 07-C 진행 중
 
 | 단계 | 상태 |
 | --- | --- |
 | 07-A Phase 05 미완성 점검·리워드 서버 연동·정합성 | 구현 및 검증 완료 |
-| 07-B 공통 KPI 엔진·기간·비교 | 진행 중 |
-| 07-C 사업자 캠페인 분석 | 미착수 |
+| 07-B 공통 KPI 엔진·기간·비교 | 구현 및 검증 완료 |
+| 07-C 사업자 캠페인 분석 | 진행 중 |
 | 07-D 리뷰어 개인 분석 | 미착수 |
 | 07-E 관리자 분석 센터·비용 | 미착수 |
 | 07-F PDF/CSV 리포트·재진행 추천 | 미착수 |
@@ -44,7 +44,14 @@ Phase 05(리워드샵) 보고서·`AGENTS.md`는 저장소에 없다. 리워드 
 
 ## 집계 기준
 
-`docs/KPI_DEFINITIONS.md`에 정리 (07-B에서 작성).
+`docs/KPI_DEFINITIONS.md` 참고. 요약: KST·반열림 기간, 월요일 주 시작, 분모 0은 계산 불가(null), 표시할 때만 반올림, 리뷰 1건=제출물 1건(재제출·URL은 별도 집계), 비율은 캠페인 코호트로, 추이는 이벤트 시각으로 집계.
+
+## 07-B 변경 파일
+
+- `server/analytics/period.mjs` (신규): 프리셋, 직접 선택, 이전 기간, 버킷, `compare`
+- `server/analytics/kpi.mjs` (신규): `METRICS`, `applicationRows`, `summarize`, `rates`, `campaignBreakdown`(가중·단순), `channelBreakdown`, `funnel`, `trends`
+- `docs/KPI_DEFINITIONS.md` (신규)
+- `tests/phase07.test.mjs`: 기간 경계, 손으로 계산한 11건 시나리오, 실제 API 시나리오
 
 ## 변경 파일 (07-A)
 
@@ -70,7 +77,7 @@ Phase 05(리워드샵) 보고서·`AGENTS.md`는 저장소에 없다. 리워드 
 | `npm run test:phase02`, `test:phase03` | 통과 |
 | `npm run test:phase04` | 2/2 통과 (009 마이그레이션 적용 포함) |
 | `npm run test:phase06` | 8/8 통과 |
-| `npm run test:phase07` | 2/2 통과 (07-A) |
+| `npm run test:phase07` | 5/5 통과 (07-A 2건, 07-B 3건) |
 
 ## 차단 요소
 
@@ -78,4 +85,4 @@ Phase 05(리워드샵) 보고서·`AGENTS.md`는 저장소에 없다. 리워드 
 
 ## 다음
 
-07-B: `server/analytics/period.mjs`(KST 기간·비교), `server/analytics/kpi.mjs`(지표 정의·캠페인 집계).
+07-C: 사업자 분석 API(`/business/analytics*`)와 화면.

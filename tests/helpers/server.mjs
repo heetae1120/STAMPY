@@ -40,3 +40,40 @@ export async function start(t, { base = Date.now() } = {}) {
       excludedDays: [], menu: '테스트 메뉴', extraCost: '없음' }, ...over });
   return { db, raw, request, login, at, clock, errors, draft };
 }
+
+// Runs one campaign through the real APIs:
+//  rookie: selected, visit completed, review submitted → changes → resubmitted with 2 URLs → approved (on time)
+//  active: selected, visit not completed
+//  excellent: applied, then cancelled
+// Returns the campaign, applications and review. Hand-computed KPI expectations live in tests/phase07.test.mjs.
+export async function standardCampaign(ctx, over = {}) {
+  const { request, at, clock, draft } = ctx;
+  const move = (c, state) => request('ops', '/manage/campaigns/' + c.id + '/state', { state, version: c.version, reason: 'Phase 07 시나리오' });
+  let c = await request('ops', '/manage/campaigns', draft({ quota: 3, ...over }));
+  for (const s of ['pending', 'approved', 'scheduled']) c = await move(c, s);
+  clock.now = new Date(at(2));
+  const apply = (who, channel) => request(who, '/campaigns/' + c.id + '/applications', { agree: true, channel,
+    channelUrl: 'https://' + channel + '.example.test/' + who, message: '신청', plan: '계획', availability: '주말' });
+  const a = { rookie: await apply('rookie', 'blog'), active: await apply('active', 'instagram'), excellent: await apply('excellent', 'blog') };
+  clock.now = new Date(at(3));
+  await request('excellent', '/me/applications/' + a.excellent.id + '/cancel', {});
+  clock.now = new Date(at(6.5));
+  c = (await request('ops', '/manage/campaigns/' + c.id)).campaign;
+  c = await move(c, 'selecting');
+  await request('ops', '/manage/campaigns/' + c.id + '/selection', { ids: [a.rookie.id, a.active.id], status: 'selected', reason: '선정' });
+  c = await move(c, 'experiencing');
+  clock.now = new Date(at(9));
+  await request('ops', '/manage/applications/' + a.rookie.id + '/experience', { action: 'scheduled', scheduledAt: at(10), reason: '일정' });
+  clock.now = new Date(at(10));
+  await request('ops', '/manage/applications/' + a.rookie.id + '/experience', { action: 'completed', reason: '방문 완료' });
+  clock.now = new Date(at(20));
+  const body = { channel: 'blog', url: 'https://blog.example.test/post', additional: [], message: '', missions: [0], disclosed: true, experienced: true };
+  const review = await request('rookie', '/me/applications/' + a.rookie.id + '/review', body);
+  clock.now = new Date(at(22));
+  await request('ops', '/admin/reviews/' + review.id + '/decision', { decision: 'changes', revision: 1, reason: '사진 보완', experienced: true, mission: true, disclosed: true });
+  clock.now = new Date(at(30));
+  await request('rookie', '/me/applications/' + a.rookie.id + '/review', { ...body, additional: ['https://blog.example.test/post-2'] });
+  clock.now = new Date(at(31));
+  await request('ops', '/admin/reviews/' + review.id + '/decision', { decision: 'approved', revision: 2, experienced: true, mission: true, disclosed: true });
+  return { campaign: c, applications: a, review };
+}

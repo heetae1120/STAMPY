@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { start } from './helpers/server.mjs';
+import { start, standardCampaign } from './helpers/server.mjs';
+import { compare, resolvePeriod, bucketLabels } from '../server/analytics/period.mjs';
+import { applicationRows, campaignBreakdown, channelBreakdown, funnel, METRICS, rates, summarize, trends } from '../server/analytics/kpi.mjs';
 import { qualityReport } from '../server/analytics/quality.mjs';
 
 const count = (report, id) => report.checks.find(c => c.id === id).count;
@@ -74,4 +76,120 @@ test('07-A integrity checks find real inconsistencies without changing them', as
   const report = await qualityReport(db, clock.now);
   assert.equal(count(report, 'stock_mismatch'), 1);
   assert.equal((await db.query("SELECT stock FROM reward_items WHERE id='drift-item'")).rows[0].stock, 5);
+});
+
+
+test('07-B periods are KST, half-open, Monday weeks, with flagged partial periods', () => {
+  // 2026-12-08 01:30 KST (Tuesday) = 2026-12-07 16:30 UTC.
+  const now = '2026-12-07T16:30:00.000Z';
+  const p = preset => resolvePeriod({ period: preset }, now);
+  assert.deepEqual([p('today').start, p('today').end], ['2026-12-07T15:00:00.000Z', '2026-12-08T15:00:00.000Z']);
+  assert.equal(p('today').partial, true);
+  assert.equal(p('yesterday').partial, false);
+  assert.equal(p('yesterday').text, '2026-12-07 ~ 2026-12-07');
+  assert.equal(p('this_week').start, '2026-12-06T15:00:00.000Z'); // Monday 2026-12-07 00:00 KST
+  assert.equal(p('last_week').text, '2026-11-30 ~ 2026-12-06');
+  assert.equal(p('7d').text, '2026-12-02 ~ 2026-12-08');
+  assert.equal(p('7d').previous.text, '2026-11-25 ~ 2026-12-01');
+  assert.equal(p('this_month').text, '2026-12-01 ~ 2026-12-31');
+  assert.equal(p('this_month').previous.text, '2026-11-01 ~ 2026-11-30');
+  assert.equal(p('last_month').previous.text, '2026-10-01 ~ 2026-10-31');
+  assert.equal(p('3m').text, '2026-10-01 ~ 2026-12-31');
+  assert.equal(p('all').start, null);
+  assert.equal(p('all').previous, null);
+  const custom = resolvePeriod({ period: 'custom', from: '2026-02-01', to: '2026-02-28' }, now);
+  assert.equal(custom.days, 28);
+  assert.equal(custom.end, '2026-02-28T15:00:00.000Z');
+  assert.equal(custom.previous.text, '2026-01-04 ~ 2026-01-31');
+  assert.throws(() => resolvePeriod({ period: 'custom', from: '2026-02-30', to: '2026-03-01' }, now));
+  assert.throws(() => resolvePeriod({ period: 'custom', from: '2026-03-02', to: '2026-03-01' }, now));
+  assert.throws(() => resolvePeriod({ period: 'forever' }, now));
+  assert.deepEqual(bucketLabels(p('7d'), 'day'), ['2026-12-02', '2026-12-03', '2026-12-04', '2026-12-05', '2026-12-06', '2026-12-07', '2026-12-08']);
+  assert.deepEqual(bucketLabels(p('3m'), 'month'), ['2026-10-01', '2026-11-01', '2026-12-01']);
+  // Comparisons: no infinite growth from 0, percentage points for rates, null propagates.
+  assert.deepEqual(compare(5, 0), { current: 5, previous: 0, delta: 5, pct: null, pp: null });
+  assert.deepEqual(compare(6, 4), { current: 6, previous: 4, delta: 2, pct: 50, pp: null });
+  assert.deepEqual(compare(60, 45, { rate: true }), { current: 60, previous: 45, delta: 15, pct: null, pp: 15 });
+  assert.equal(compare(null, 4).delta, null);
+});
+
+test('07-B KPI formulas: hand-computed counts, null for empty denominators, no double counting', () => {
+  const now = '2026-06-10T00:00:00.000Z', due = '2026-06-05T00:00:00.000Z', end = '2026-06-01T00:00:00.000Z';
+  const row = over => ({ campaign_id: 'c1', channel: 'blog', status: 'selected', created_at: '2026-05-01T00:00:00Z', selected_at: '2026-05-10T00:00:00Z',
+    excepted: false, was_selected: false, op_state: 'completed', op_done: '2026-05-20T00:00:00Z', review_status: null, revision: null,
+    first_submitted: null, approved_at: null, changes_n: 0, versions: 0, urls: 0, experience_end: end, review_due: due, ...over });
+  const rows = [
+    row({ review_status: 'approved', revision: 3, first_submitted: '2026-05-21T00:00:00Z', approved_at: '2026-05-30T00:00:00Z', changes_n: 2, versions: 3, urls: 3 }),
+    row({ review_status: 'approved', revision: 1, first_submitted: '2026-06-07T00:00:00Z', approved_at: '2026-06-08T00:00:00Z', versions: 1, urls: 1 }), // late
+    row({ review_status: 'rejected', revision: 1, first_submitted: '2026-05-22T00:00:00Z', versions: 1 }),
+    row({ review_status: 'submitted', revision: 1, first_submitted: '2026-05-23T00:00:00Z', versions: 1, channel: 'instagram' }),
+    row({}), // experienced, not submitted, past due
+    row({ op_state: 'pending', op_done: null }), // delayed (past experience_end)
+    row({ op_state: 'no_show', op_done: null }),
+    row({ excepted: true, op_state: 'pending', op_done: null }),
+    row({ status: 'excluded', selected_at: null, was_selected: true, op_state: null, op_done: null }),
+    row({ status: 'applied', selected_at: null, op_state: null, op_done: null, channel: 'instagram' }),
+    row({ status: 'cancelled', selected_at: null, op_state: null, op_done: null }),
+  ];
+  const { counts, durations } = summarize(rows, 8, now);
+  assert.deepEqual({ total: counts.total, valid: counts.valid, cancelled: counts.cancelled, selected: counts.selected, unselected: counts.unselected,
+    selection_cancelled: counts.selection_cancelled, excepted: counts.excepted, obligated: counts.obligated, experienced: counts.experienced,
+    no_show: counts.no_show, delayed: counts.delayed, submitted: counts.submitted, not_submitted: counts.not_submitted,
+    submission_versions: counts.submission_versions, approved: counts.approved, approved_contents: counts.approved_contents,
+    pending: counts.pending, rejected: counts.rejected, decided: counts.decided, changes_people: counts.changes_people,
+    changes_requests: counts.changes_requests, resubmitted: counts.resubmitted, due_base: counts.due_base, on_time: counts.on_time },
+  { total: 11, valid: 10, cancelled: 1, selected: 8, unselected: 2, selection_cancelled: 1, excepted: 1, obligated: 7, experienced: 5,
+    no_show: 1, delayed: 1, submitted: 4, not_submitted: 1, submission_versions: 6, approved: 2, approved_contents: 4,
+    pending: 1, rejected: 1, decided: 3, changes_people: 1, changes_requests: 2, resubmitted: 1, due_base: 5, on_time: 1 });
+  const r = rates(counts);
+  assert.equal(r.competition, 10 / 8);
+  assert.equal(r.fill_rate, 100);
+  assert.equal(r.selection_rate, 80);
+  assert.equal(r.experience_rate, 5 / 7 * 100);
+  assert.equal(r.submission_rate, 80);
+  assert.equal(r.approval_rate, 50);
+  assert.equal(r.decided_approval_rate, 2 / 3 * 100);
+  assert.equal(r.mission_completion, 2 / 7 * 100);
+  assert.equal(r.on_time_rate, 20);
+  // Average hours: selection (05-10) → visit (05-20) = 240h for 5 people.
+  assert.equal(durations.selectionToExperienceHours, 240);
+  // Empty campaign: every rate is null, never 0.
+  const empty = rates(summarize([], 0, now).counts);
+  for (const m of METRICS) assert.equal(empty[m.id], null, m.id);
+  assert.deepEqual(funnel(counts).map(s => s.value), [10, 8, 5, 4, 2]);
+  assert.deepEqual(channelBreakdown(rows, now).map(c => [c.channel, c.valid, c.approved]), [['blog', 8, 2], ['instagram', 2, 0]]);
+  // Weighted vs simple average across campaigns.
+  const two = [...rows, row({ campaign_id: 'c2', review_status: 'approved', revision: 1, first_submitted: '2026-05-21T00:00:00Z', approved_at: '2026-05-22T00:00:00Z', versions: 1, urls: 1 })];
+  const b = campaignBreakdown([{ id: 'c1', quota: 8 }, { id: 'c2', quota: 1 }], two, now);
+  assert.equal(b.weighted.rates.mission_completion, 3 / 8 * 100);
+  assert.equal(b.simple.mission_completion.value, (2 / 7 * 100 + 100) / 2);
+  assert.equal(b.simple.mission_completion.campaigns, 2);
+});
+
+test('07-B engine over real API records matches the hand-computed scenario', async t => {
+  const ctx = await start(t);
+  const { db, login, at, clock } = ctx;
+  await login({ ops: 'operator', rookie: 'rookie', active: 'active', excellent: 'excellent' });
+  const { campaign } = await standardCampaign(ctx);
+  clock.now = new Date(at(40));
+  const rows = await applicationRows(db, [campaign.id]);
+  assert.equal(rows.length, 3);
+  assert(!rows.some(r => 'reviewer_id' in r || 'channel_url' in r), 'no reviewer identity in KPI rows');
+  const { counts } = summarize(rows, 3, clock.now);
+  assert.deepEqual([counts.valid, counts.cancelled, counts.selected, counts.obligated, counts.experienced, counts.delayed, counts.submitted,
+    counts.submission_versions, counts.resubmitted, counts.changes_requests, counts.approved, counts.approved_contents, counts.due_base, counts.on_time],
+  [2, 1, 2, 2, 1, 1, 1, 2, 1, 1, 1, 2, 1, 1]);
+  const r = rates(counts);
+  assert.equal(r.competition, 2 / 3);
+  assert.equal(r.fill_rate, 2 / 3 * 100);
+  assert.equal(r.selection_rate, 100);
+  assert.equal(r.experience_rate, 50);
+  assert.equal(r.submission_rate, 100);
+  assert.equal(r.approval_rate, 100);
+  assert.equal(r.mission_completion, 50);
+  assert.equal(r.on_time_rate, 100);
+  // Event trend: 3 applications, 2 selections, 1 visit, 1 first submission, 1 approval inside the period.
+  const period = resolvePeriod({ period: '7d' }, clock.now);
+  const tr = trends(rows, period, 'day', bucketLabels(period, 'day'));
+  assert.deepEqual(tr.series.map(s => s.points.reduce((n, p) => n + p.value, 0)), [3, 2, 1, 1, 1]);
 });
