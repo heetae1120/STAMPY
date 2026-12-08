@@ -1,0 +1,124 @@
+/* Phase 08 shared components (prefix ui-). Tokens come from base.css :root.
+   Used by the public pages and the server-backed areas (reviewer rv-, business biz-, admin ac-, analytics an-). */
+
+/* Tabs: one line that scrolls sideways on small screens instead of wrapping into three rows. */
+.ui-tabs { display: flex; gap: var(--s-1); padding: var(--s-1); margin: 0; list-style: none; overflow-x: auto; scrollbar-width: none;
+  background: var(--ivory); border: 1px solid var(--line); border-radius: 999px; max-width: 100%; scroll-padding-inline: var(--s-4); }
+.ui-tabs::-webkit-scrollbar { display: none; }
+.ui-tabs a, .ui-tabs button { flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: var(--tap); padding: 0 var(--s-4);
+  border: 0; border-radius: 999px; background: transparent; color: var(--ink-2); font: inherit; font-size: var(--fs-14); font-weight: 650;
+  text-decoration: none; white-space: nowrap; cursor: pointer; transition: background-color var(--dur-1), color var(--dur-1); }
+.ui-tabs a:hover, .ui-tabs button:hover { color: var(--ink); background: var(--cream); }
+.ui-tabs [aria-current=page], .ui-tabs [aria-current=true], .ui-tabs [aria-selected=true] { background: var(--grape); color: #fff; }
+.ui-tabs .ui-count { font-family: var(--f-en); font-weight: 700; font-size: var(--fs-12); }
+
+/* Stat tiles: label above a Fredoka number. Only real counts from the server go here. */
+.ui-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 140px), 1fr)); gap: var(--s-3); margin: 0; }
+.ui-stat { display: grid; gap: var(--s-1); align-content: start; min-width: 0; padding: var(--s-3) var(--s-4); background: var(--ivory);
+  border: 1px solid var(--line); border-radius: var(--r); text-decoration: none; color: var(--ink); }
+.ui-stat dt, .ui-stat .ui-stat-label { margin: 0; font-size: var(--fs-13); font-weight: 650; color: var(--ink-2); }
+.ui-stat dd, .ui-stat .ui-stat-value { margin: 0; display: flex; align-items: center; gap: var(--s-2); font-family: var(--f-en); font-weight: 700;
+  font-size: var(--fs-21); line-height: 1.2; font-variant-numeric: tabular-nums; }
+.ui-stat .ui-stat-note { font-size: var(--fs-12); color: var(--ink-2); }
+a.ui-stat { transition: border-color var(--dur-1), transform var(--dur-2) var(--ease-out); }
+a.ui-stat:hover { border-color: var(--line-strong); transform: translateY(-2px); }
+.ui-stat[data-kind=stamp] { background: var(--lav-l); border-color: var(--grape-bd); }
+.ui-stat[data-kind=stamp] dd, .ui-stat[data-kind=stamp] .ui-stat-value { color: var(--grape-d); }
+.ui-stat[data-kind=sticker] { background: var(--sticker-l); border-color: var(--sticker-bd); }
+.ui-stat[data-kind=sticker] dd, .ui-stat[data-kind=sticker] .ui-stat-value { color: var(--sticker-ink); }
+/* Inside a panel the tiles become plain areas so cards are not nested. */
+:is(.card, .ui-panel, .biz-panel, .ac-panel, .p2-panel) .ui-stat { border: 0; background: var(--cream); }
+
+/* Progress: grape for stamps, peach for stickers, ok for completion. Always paired with a text value. */
+.ui-progress { display: grid; gap: 6px; }
+.ui-progress-top { display: flex; justify-content: space-between; gap: var(--s-2); font-size: var(--fs-13); color: var(--ink-2); }
+.ui-progress-top b { font-family: var(--f-en); font-weight: 700; color: var(--ink); }
+.ui-bar { height: 10px; border-radius: 999px; background: var(--neutral-l); overflow: hidden; }
+.ui-bar > i { display: block; height: 100%; border-radius: 999px; background: var(--grape); transform-origin: left; animation: ui-grow var(--dur-3) var(--ease-out); }
+.ui-progress[data-kind=sticker] .ui-bar > i { background: var(--peach); }
+.ui-progress[data-kind=ok] .ui-bar > i { background: var(--ok); }
+@keyframes ui-grow { from { transform: scaleX(0); } }
+
+/* Panels: one level only. */
+.ui-panel { padding: var(--s-4) var(--s-5); background: var(--ivory); border: 1px solid var(--line); border-radius: var(--r); min-width: 0; }
+.ui-panel > h2, .ui-panel-head h2 { margin: 0 0 var(--s-3); font-size: var(--fs-18); }
+.ui-panel-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s-2) var(--s-4); margin-bottom: var(--s-3); }
+.ui-panel-head h2 { margin: 0; }
+.ui-panel-head a { font-size: var(--fs-14); }
+
+/* Page header for workspaces: title, one-line description, actions on the right. */
+.ui-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: var(--s-3) var(--s-5); margin: var(--s-5) 0 var(--s-4); }
+.ui-head h1 { font-size: clamp(26px, 3vw, 34px); margin: 0; }
+.ui-head p { margin: var(--s-1) 0 0; color: var(--ink-2); max-width: 40em; }
+.ui-head-actions { display: flex; flex-wrap: wrap; gap: var(--s-2); }
+
+/* Task list rows: a clear next action per row. */
+.ui-rows { list-style: none; margin: 0; padding: 0; }
+.ui-rows > li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s-2) var(--s-4); padding: var(--s-3) 0; border-bottom: 1px dashed var(--line); }
+.ui-rows > li:last-child { border-bottom: 0; }
+.ui-rows .ui-row-main { display: grid; gap: 2px; min-width: 0; flex: 1 1 220px; }
+.ui-rows .ui-row-main a { font-weight: 700; color: var(--ink); text-underline-offset: 4px; }
+.ui-rows .ui-row-meta { font-size: var(--fs-13); color: var(--ink-2); }
+
+/* Loading skeleton rows (the shimmer stops under reduced motion via base.css). */
+.ui-skeleton { display: grid; gap: var(--s-3); padding: var(--s-2) 0; }
+.ui-skeleton .skel { height: 18px; }
+.ui-skeleton .skel:nth-child(3n+1) { width: 72%; }
+.ui-skeleton .skel:nth-child(3n+2) { width: 94%; }
+.ui-skeleton .skel:nth-child(3n) { width: 58%; }
+.ui-skeleton.is-block .skel { height: 96px; width: 100%; border-radius: var(--r); }
+
+/* Empty / error / permission states. */
+.ui-state { display: grid; justify-items: center; text-align: center; gap: var(--s-2); padding: var(--s-6) var(--s-4); border-radius: var(--r-lg);
+  background: var(--ivory); border: 1px dashed var(--line-strong); color: var(--ink); }
+.ui-state h2, .ui-state h3 { font-size: var(--fs-18); margin: 0; }
+.ui-state p { margin: 0; color: var(--ink-2); max-width: 30em; font-size: var(--fs-14); }
+.ui-state .ui-state-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--s-2); margin-top: var(--s-2); }
+.ui-state[data-tone=bad] { border-style: solid; border-color: var(--bad-bd); background: var(--bad-l); }
+.ui-state.is-compact { grid-template-columns: auto 1fr; justify-items: start; text-align: left; padding: var(--s-4); gap: var(--s-1) var(--s-3); }
+.ui-state.is-compact > svg { grid-row: span 3; }
+
+/* Status pill: a dot plus a word, so state is never colour alone. */
+.ui-status { display: inline-flex; align-items: center; gap: 6px; min-height: 24px; padding: 0 10px; border-radius: 999px; border: 1px solid var(--neutral-bd);
+  background: var(--neutral-l); color: var(--neutral-ink); font-size: var(--fs-12); font-weight: 700; line-height: 1.4; white-space: nowrap; }
+.ui-status::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: currentColor; flex: none; }
+.ui-status[data-tone=ok] { background: var(--ok-l); border-color: var(--ok-bd); color: var(--ok-ink); }
+.ui-status[data-tone=info] { background: var(--info-l); border-color: var(--info-bd); color: var(--info-ink); }
+.ui-status[data-tone=warn] { background: var(--warn-l); border-color: var(--warn-bd); color: var(--warn-ink); }
+.ui-status[data-tone=bad] { background: var(--bad-l); border-color: var(--bad-bd); color: var(--bad-ink); }
+.ui-status[data-tone=grape] { background: var(--lav-l); border-color: var(--grape-bd); color: var(--grape-d); }
+.ui-status[data-tone=sticker] { background: var(--sticker-l); border-color: var(--sticker-bd); color: var(--sticker-ink); }
+
+/* Steps (wizard, journey). */
+.ui-steps { display: flex; gap: var(--s-1); list-style: none; margin: 0 0 var(--s-5); padding: 0; overflow-x: auto; scrollbar-width: none; counter-reset: step; }
+.ui-steps::-webkit-scrollbar { display: none; }
+.ui-steps li { flex: 1 0 auto; counter-increment: step; }
+.ui-steps a, .ui-steps span { display: flex; align-items: center; gap: var(--s-2); min-height: var(--tap); padding: 0 var(--s-3); border-radius: var(--r-sm);
+  color: var(--ink-2); font-size: var(--fs-14); font-weight: 650; text-decoration: none; white-space: nowrap; border-bottom: 3px solid var(--line); }
+.ui-steps a::before, .ui-steps span::before { content: counter(step); display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%;
+  background: var(--neutral-l); font-family: var(--f-en); font-size: var(--fs-12); font-weight: 700; flex: none; }
+.ui-steps [aria-current] { color: var(--grape-d); border-bottom-color: var(--grape); }
+.ui-steps [aria-current]::before { background: var(--grape); color: #fff; }
+.ui-steps .is-done::before { background: var(--ok-l); color: var(--ok-ink); }
+
+/* Sticky action bar on phones (apply, save). Sits above the tab bar. */
+.ui-actionbar { display: flex; gap: var(--s-2); align-items: center; }
+@media (max-width: 760px) {
+  .ui-actionbar.is-sticky { position: sticky; bottom: calc(84px + env(safe-area-inset-bottom, 0px)); z-index: 5; padding: var(--s-2);
+    margin-inline: calc(var(--s-2) * -1); background: var(--cream); border-radius: var(--r); box-shadow: var(--shadow-up); }
+  .ui-actionbar.is-sticky .btn { flex: 1; }
+  .ui-panel { padding: var(--s-4); }
+}
+
+/* Tables: scroll inside their own box, first column stays readable. */
+.ui-table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: var(--r); background: var(--ivory); }
+.ui-table { width: 100%; border-collapse: collapse; font-size: var(--fs-14); }
+.ui-table th, .ui-table td { padding: var(--s-2) var(--s-3); text-align: left; border-bottom: 1px solid var(--line); vertical-align: top; }
+.ui-table th { position: sticky; top: 0; background: var(--ivory); color: var(--ink-2); font-size: var(--fs-13); white-space: nowrap; }
+.ui-table tr:last-child td { border-bottom: 0; }
+.ui-table .num, .ui-table td[data-num] { text-align: right; }
+
+@media (prefers-reduced-motion: reduce) {
+  .ui-bar > i { animation: none; }
+  a.ui-stat:hover { transform: none; }
+}

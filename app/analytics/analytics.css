@@ -3,7 +3,7 @@
 .an-panel-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 12px; }
 .an-panel-head h2 { margin: 0; font-size: 18px; color: var(--ink); }
 .an-period { margin: 0 0 12px; font-size: 14px; color: var(--ink-2); }
-.an-period strong { color: var(--warn); font-weight: 700; }
+.an-period strong { color: var(--warn-ink); font-weight: 700; }
 .an-notes { margin: 8px 0 0; padding-left: 16px; font-size: 13px; color: var(--ink-2); }
 .an-notes li + li { margin-top: 4px; }
 .an-empty { margin: 0; padding: 12px 0; font-size: 14px; color: var(--ink-2); }

@@ -23,14 +23,26 @@ colors:
   ok: "#3f8f5f"
   warn: "#b7791f"
   bad: "#c2484c"
+status:                 # 상태 토큰 세트 (Phase 08) — 배경 --*-l · 테두리 --*-bd · 글자 --*-ink, 글자 대비 4.5:1 이상
+  ok: { l: "#e2f3e7", bd: "#bfe2ca", ink: "#2f7a4d" }
+  info: { l: "#e3f1fb", bd: "#c4e0f4", ink: "#2c6f9e" }
+  warn: { l: "#fff1d6", bd: "#f4d79a", ink: "#8a5a00" }
+  bad: { l: "#fde3e2", bd: "#f4c0be", ink: "#a23b3f" }
+  demo: { l: "#fff3c9", bd: "#f5dc8f", ink: "#8a6510" }
+  neutral: { l: "#f2ece4", bd: "#e3d8c8", ink: "var(--ink-2)" }
+  sticker: { l: "var(--peach-l)", bd: "#ffcdbd", ink: "#a8472e" }
+  # --ok·--warn 자체는 글자색으로 쓰지 않는다(대비 3.86·3.55:1). 글자는 --ok-ink·--warn-ink.
 typography:
   font-family: "Pretendard"            # 제목·본문
   font-deco: "Jua"                     # 지도 섬 이름 같은 장식 라벨 전용
   font-number: "Fredoka"               # 숫자·영문 포인트 전용
   body: { size: 16px, line-height: 1.65, weight: 400 }
   heading: { weight: 750, letter-spacing: -0.035em, line-height: 1.25 }
-  scale: [12, 13, 14, 16, 18, 21]      # px, 본문·UI 글자. 제목은 .h-display/.h1/.h2/.h3 clamp 값 사용
-spacing: [4, 8, 12, 16, 24, 32, 48]    # px, 이 값만 사용
+  scale: [12, 13, 14, 16, 18, 21]      # px (--fs-12 … --fs-21), 본문·UI 글자. 제목은 .h-display/.h1/.h2/.h3 clamp 값 사용
+spacing: [4, 8, 12, 16, 24, 32, 48]    # px, 이 값만 사용 (--s-1 … --s-7)
+motion: { fast: ".2s", base: ".3s", slow: ".45s" }   # --dur-1/2/3, 이징 --ease-out(기본) · --ease-pop(도장·스티커 등장 전용)
+layers: { header: 30, ribbon: 40, tabbar: 50, menu: 70, modal: 80, toast: 90 }  # --z-*
+components: "app/components/system.tsx + app/styles/system.css (ui-)" # 개발용 미리보기: 로컬 빌드 /styleguide
 radius: { sm: 10px, md: 16px, lg: 22px, pill: 999px }   # --r-sm / --r / --r-lg
 shadow:
   sm: "var(--shadow)"     # 0 1px 2px #4a3a420f, 0 10px 28px -18px #4a3a4240

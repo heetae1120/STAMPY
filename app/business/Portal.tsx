@@ -1,3 +1,4 @@
+import { Mascot } from '../art/Mascot';
 
 import { useEffect, useState } from 'react';
 import { Link, navigate, useLocation } from '../router';
@@ -115,7 +116,7 @@ function Workspace({actor,path,query,revision,refresh}:{actor:Actor;path:string;
  return <div className="biz-shell">
    <a className="biz-skip" href="#main">본문으로 건너뛰기</a>
    <aside className="biz-sidebar">
-     <Link className="biz-brand" to="/business">STAMPY <span>사업자 센터</span></Link>
+     <Link className="biz-brand" to="/business"><Mascot pose="idle" size={34}/><b>STAMPY <span>사업자 센터</span></b></Link>
      <button type="button" className="biz-menu-toggle" aria-expanded={menu} aria-controls="biz-menu" onClick={()=>setMenu(open=>!open)}>업무 메뉴</button>
      <nav id="biz-menu" data-open={menu} aria-label="사업자 업무">{Object.entries(menus).map(([key,name])=>
        <Link key={key} to={key==='business'?'/business':'/business/'+key} aria-current={group===key?'page':undefined}>{name}</Link>)}
@@ -134,7 +135,7 @@ function Workspace({actor,path,query,revision,refresh}:{actor:Actor;path:string;
      <Link to="/campaign-ops" title="개발 계정 변경">{actor.nickname}</Link>
     </header>
     <main id="main" tabIndex={-1} className="biz-main">
-     <p className="biz-environment">개발 환경 · 테스트 데이터</p>
+     <p className="biz-environment">개발 환경 · 테스트 데이터만 사용</p>
      {listPage&&<>
        <div className="biz-page-heading"><div><h1>{group==='business'?'사업자 대시보드':menus[group as keyof typeof menus]}</h1>
          <p>캠페인의 모집, 체험 및 콘텐츠 현황을 확인하세요.</p></div><Link className="biz-primary" to="/business/campaigns/new">새 캠페인 등록</Link></div>

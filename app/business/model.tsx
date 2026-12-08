@@ -1,5 +1,6 @@
 
 import { useEffect, useState, type ReactNode } from 'react';
+import { Skeleton, StateView } from '../components/system';
 import { api, LocalError, type Campaign, type Application, type Management, type Report, type ChannelKey, type Kind } from '../phase02/model';
 
 export interface DirectoryRecord {
@@ -46,9 +47,14 @@ export function useBusinessData<T>(path:string,revision=0){
  },[path,revision]);
  return state.key===path?state:{key:path};
 }
-export function DataState<T>({state,retry,children}:{state:{data?:T;error?:unknown};retry?:()=>void;children:(data:T)=>ReactNode}){
- if(state.error)return <div className="biz-empty" role="alert">{errorText(state.error)} {retry&&<button onClick={retry}>다시 시도</button>}</div>;
- if(state.data===undefined)return <p role="status" className="biz-empty">불러오는 중…</p>;
+// Loading shows a skeleton, errors show the server's message with a retry. Neither falls back to demo data.
+export function DataState<T>({state,retry,children,rows=3}:{state:{data?:T;error?:unknown};retry?:()=>void;children:(data:T)=>ReactNode;rows?:number}){
+ if(state.error){
+   const denied=state.error instanceof LocalError&&(state.error.status===403||state.error.status===401);
+   return <StateView compact kind={denied?'denied':'error'} level={3} title={denied?'이 화면을 볼 권한이 없어요':'정보를 불러오지 못했어요'}
+     actions={retry&&!denied?<button className="btn btn-sm" onClick={retry}>다시 시도</button>:undefined}>{errorText(state.error)}</StateView>;
+ }
+ if(state.data===undefined)return <Skeleton rows={rows}/>;
  return <>{children(state.data)}</>;
 }
 export function Section({title,children}:{title:string;children:ReactNode}){

@@ -27,10 +27,11 @@ export const ROUTES: [string, Page][] = [
   ['/my/reviews', page(() => import('./pages/my/MyReviews'))],
   ['/my/redemptions', page(() => import('./pages/my/Redemptions'))],
   ['/admin', page(() => import('./pages/admin/Admin'))],
-  ['/styleguide', page(() => import('./pages/Styleguide'))],
 ];
-const NotFound = page(() => import('./pages/NotFound'));
 declare const __STAMPY_PHASE02__: boolean;
+// The design-system preview is a development tool: only the local build routes it.
+if (__STAMPY_PHASE02__) ROUTES.push(['/styleguide', page(() => import('./pages/Styleguide'))]);
+const NotFound = page(() => import('./pages/NotFound'));
 const LocalOperations = __STAMPY_PHASE02__ ? page(() => import('./phase02/Operations')) : null;
 
 const BusinessPortal = __STAMPY_PHASE02__ ? page(() => import('./business/Portal')) : null;

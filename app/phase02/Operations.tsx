@@ -60,7 +60,6 @@ export default function Operations(){
  const change=async(url:string,body:unknown,method?:string)=>{await api(url,body,method);refresh();};
  const error=[campaigns,campaign,accounts,meta,manage,managed,result,overview,saved].find(resource=>resource.error)?.error;
  return <div className="wrap p2">
-   <p className="notice">STAMPY 개발 환경 · 가상 체험과 가상 개인정보만 사용하세요.</p>
    <LocalNav actor={actor}/>
    <ErrorMessage error={error}/>
    {accounts.key&&accounts.data&&<section><h1 className="h1">개발 계정 선택</h1>
