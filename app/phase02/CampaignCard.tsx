@@ -10,6 +10,17 @@ import { islandOf } from './islands';
 
 const badge = (state: string) => state === 'open' ? 'badge-open' : state === 'scheduled' ? 'badge-upcoming' : 'badge-closed';
 
+/** Product photo, or the island-colored sticker placeholder when the campaign has no image yet. */
+export function CampaignPhoto({ c, alt = '', size = 72 }: { c: Campaign; alt?: string; size?: number }) {
+  const island = CATEGORIES.find(x => x.id === islandOf(c.category))!;
+  const sticker = STICKERS.find(s => s.id === c.sticker_id);
+  return c.details.image
+    ? <img className="photo" src={c.details.image} alt={alt} loading="lazy" decoding="async" referrerPolicy="no-referrer" />
+    : <div className="photo photo-ph" style={{ background: island.color }} role="img" aria-label="제품 사진 준비 중">
+        {sticker && <Sticker art={sticker.art} size={size} />}<span>사진 준비 중</span>
+      </div>;
+}
+
 export function ServerCampaignCard({ c, action, headingLevel = 3 }: { c: Campaign; action?: ReactNode; headingLevel?: 2 | 3 }) {
   const island = CATEGORIES.find(x => x.id === islandOf(c.category))!;
   const sticker = STICKERS.find(s => s.id === c.sticker_id);
@@ -18,11 +29,7 @@ export function ServerCampaignCard({ c, action, headingLevel = 3 }: { c: Campaig
   return (
     <article className={'xcard is-' + status}>
       <div className="xcard-photo">
-        {c.details.image
-          ? <img className="photo" src={c.details.image} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" />
-          : <div className="photo photo-ph" style={{ background: island.color }} role="img" aria-label="제품 사진 준비 중">
-              {sticker && <Sticker art={sticker.art} size={72} />}<span>사진 준비 중</span>
-            </div>}
+        <CampaignPhoto c={c} />
         <span className="cat-tag" style={{ background: island.color }}>{sticker && <Sticker art={sticker.art} size={26} />}{categories[c.category] ?? c.category}</span>
         {c.state === 'open' && <span className="postmark"><span className="num">{dday(c.recruit_end)}</span></span>}
       </div>

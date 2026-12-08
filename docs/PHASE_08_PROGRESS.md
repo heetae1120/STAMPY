@@ -54,3 +54,22 @@
 - **함께 고친 것**: 리뷰어 찜 버튼이 찜 목록을 받기 전 "찜하기"로 잠깐 보이던 문제(이미 찜한 항목을 잘못 표시, `test:reviewer-browser` 간헐 실패 원인). 목록을 받은 뒤에만 버튼을 그린다. 테스트는 버튼이 나타날 때까지 기다리도록 대기만 추가(단언 그대로).
 - **바뀐 파일**: `app/pages/Home.tsx`, `app/components/HomeHero.tsx`, `app/art/TreasureMap.tsx`, `app/phase02/{islands.ts,CampaignCard.tsx,Operations.tsx}`, `app/reviewer/{Discovery,Workspace}.tsx`, `app/styles/{home,system}.css`, `server/campaigns.mjs`, `tests/{phase08,reviewer-browser}.test.mjs`, `docs/API_SPEC.md`.
 - **검증**: `typecheck`, `npm test` 9/9, `test:phase02` 1/1, `test:phase03` 1/1, `test:phase04` 2/2, `test:phase08` 1/1, 브라우저 4종 각 1/1(리뷰어 4회 연속 통과). 감사 서버(실제 API로 모집 중 3건·배너 1건 생성)에서 390·1440 캡처 확인, 넘침 0.
+
+## 08-D 탐색 · 카드 · 지도 · 상세 · 신청 (완료)
+
+- **대상**: 로컬 빌드 `/experiences`(목록·지도·필터), `/experiences/:id`(상세·신청), `/explore`(보물지도).
+- **발견→해결**
+  - 목록이 이미지 없는 텍스트 패널이라 공개 사이트와 다른 제품처럼 보임 → 08-C의 `ServerCampaignCard`(엽서 카드)로 통일. 찜 버튼은 카드 하단 동작 칸.
+  - 필터 12개가 항상 펼쳐짐(모바일 2화면) → 검색·카테고리·체험 방식·정렬만 보이고 나머지 8개는 "상세 필터"에 접음. 상세 값이 하나라도 있으면 펼친 채로 열고 적용 개수를 표시.
+  - 어떤 필터가 걸려 있는지 보이지 않음 → "적용한 필터" 칩(하나씩 지우기, 모두 지우기). 섬 링크의 쉼표 카테고리는 "맛있는 마을"처럼 섬 이름으로 표시하고 카테고리 선택에도 같은 항목을 넣음.
+  - 빠른 필터의 현재 항목 표시 없음 → `aria-current`. 모바일은 한 줄 가로 스크롤.
+  - 목록/지도 전환 버튼 두 개 → `ui-tabs` 탭(현재 보기 표시). 결과 수를 숫자로 강조.
+  - 빈 결과 → `StateView`(전체 보기·모집 예정 보기).
+  - 상세: 사진이 없으면 아무것도 없던 머리 → 섬 색 사진 자리. 모집 상태별 안내(모집 중 마감 시각, 모집 예정 시작 시각, 마감·진행 중은 신청 불가 이유와 모집 중 목록 링크, 이미 신청한 경우 진행 상태). 비어 있는 "신청 전 확인"·배송 옵션·제외 요일·갤러리 칸 숨김. 외부 링크 "(새 창)" 안내.
+  - 모바일 하단 "체험단 신청하기" 바로가기와 폼의 "신청 제출"이 동시에 보이던 문제 → 폼이 화면에 들어오면 바로가기를 숨김(한 화면 한 개의 주 버튼). 바로가기는 폼 첫 입력으로 초점을 옮기고 동작 줄이기 설정을 따른다.
+  - 신청 폼 입력 폭이 제각각 → 600px 안에서 같은 폭.
+  - `/explore`가 로컬 빌드에서도 데모 체험단·데모 개수·데모 리워드를 보여 줌 → 서버 `/campaigns`로 섬별 개수·목록. 서버 카테고리가 없는 섬은 개수 없이 안내. 보물상자 창은 데모 상품 대신 리워드샵 안내(공개 리워드 API 없음).
+  - `.p2 h2` 20px(스케일 밖) → 21px 토큰.
+- **기존 기능**: 필터 이름·URL 파라미터·신청 API·찜 API 그대로. 테스트가 쓰는 선택자(`.p2-filters button.btn-primary`, `input[name=q]`, `.p2-map`, `.p2-detail .rv-save button`) 유지.
+- **바뀐 파일**: `app/phase02/{Browse.tsx,CampaignCard.tsx,operations.css}`, `app/pages/Explore.tsx`.
+- **검증**: `typecheck`, 두 빌드, `npm test` 9/9, `test:phase02`·`phase03`·`phase08` 1/1, `phase04` 2/2, 브라우저 4종 1/1(리뷰어 2회). 감사 서버에서 목록·필터·빈 결과·모집 중/마감 상세·보물지도를 390·1440으로 캡처: 가로 넘침 0, 콘솔 오류 0, 보이는 주 버튼 1개.
