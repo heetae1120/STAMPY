@@ -12,7 +12,8 @@
 .rv-nav a[aria-current] {background:var(--grape);color:#fff}
 .rv-tags a,.rv-tags span,.rv-pill {display:inline-flex;align-items:center;gap:6px;min-height:var(--tap);padding:0 var(--s-4);border:1.5px solid var(--line);border-radius:999px;background:var(--ivory);color:var(--ink);font-size:var(--fs-14);font-weight:650;text-decoration:none;white-space:nowrap}
 .rv-tags a:hover {border-color:var(--ink-3)}
-.rv-tags [aria-current],.rv-tags span {background:var(--ink);border-color:var(--ink);color:#fff}
+.rv-tags [aria-current] {background:var(--ink);border-color:var(--ink);color:#fff}
+.rv-tags span {min-height:28px;padding:0 var(--s-3);background:var(--neutral-l);border-color:var(--neutral-bd);color:var(--ink-2);font-size:var(--fs-13)}
 .rv-pill {min-height:24px;padding:0 10px;font-size:var(--fs-12);font-weight:700;background:var(--lav-l);border:1px solid var(--grape-bd);color:var(--grape-d)}
 .rv-actions,.rv-tags,.rv-filters {margin-block:var(--s-3)}
 .rv-filters {align-items:end}
@@ -86,3 +87,22 @@ a.rv-reward:hover {transform:translateY(-2px);box-shadow:var(--shadow-up)}
  .p2-detail .p2-apply {bottom:calc(84px + env(safe-area-inset-bottom,0px))}
 }
 @media (prefers-reduced-motion:reduce){a.rv-reward:hover {transform:none}}
+/* Phase 08 — dashboard, stats, reward shop, grant feedback */
+.rv-workspace .ui-stats {margin:var(--s-4) 0}
+.rv-help {font-size:var(--fs-13);color:var(--ink-2);margin:var(--s-2) 0}
+.rv-bars {display:grid;gap:var(--s-3)}
+.rv-badge {display:grid;gap:var(--s-2);align-content:start}
+.rv-badge h3 {margin:0;font-size:var(--fs-16)}
+.rv-badge p {margin:0;font-size:var(--fs-14);color:var(--ink-2)}
+.rv-badge[data-done] {background:var(--ok-l);border-color:var(--ok-bd)}
+.rv-shop-head {display:flex;flex-wrap:wrap;align-items:center;gap:var(--s-4);margin:var(--s-4) 0}
+.rv-shop-head .ui-stat {min-width:200px}
+.rv-reward-grid > li.rv-reward {padding:0;border:1px solid var(--line)}
+.rv-reward-grid > li.rv-reward:last-child {border-bottom:1px solid var(--line)}
+.rv-reward-body h2 a {color:var(--ink);text-underline-offset:4px}
+.rv-reward[data-blocked] .rv-cost {color:var(--ink-2)}
+.rv-blocked {font-weight:650}
+.rv-reward-foot .ac-form {display:grid;gap:var(--s-1)}
+.rv-grant {position:relative;margin-top:var(--s-4)}
+.rv-grant-close {position:absolute;top:var(--s-3);right:var(--s-3)}
+@media (max-width:640px){.rv-grant{grid-template-columns:1fr;padding-top:var(--s-6)}.rv-grant .approval-stamp{height:110px}}

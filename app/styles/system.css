@@ -125,3 +125,5 @@ a.ui-stat:hover { border-color: var(--line-strong); transform: translateY(-2px);
 
 /* Buttons inside a card whose title link is stretched over the card stay clickable. */
 .xcard-foot :is(button, a:not(.stretched)), .xcard-meta :is(button, a) { position: relative; z-index: 2; }
+/* An empty or error state inside a panel drops its own frame: no nested bordered cards (DESIGN.md). */
+:is(.ui-panel, .p2-panel, .biz-panel, .ac-panel) .ui-state:not([data-tone=bad]) { border: 0; background: transparent; padding: var(--s-3) 0; }

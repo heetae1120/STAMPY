@@ -90,7 +90,7 @@ export default function Operations(){
      reviewers:<AdminReviewer revision={rev} refresh={refresh}/>,
      business:<AdminBusiness revision={rev} refresh={refresh}/>,
    }}/>}
-   {my&&<ReviewerWorkspace path={path} query={query} revision={rev} refresh={refresh}/>}
+   {my&&<ReviewerWorkspace path={path} query={query} revision={rev} refresh={refresh} account={actor?.id}/>}
    {(adminPath&&!admin||reviewerPath&&!my)&&identity.error&&<p><Link to="/campaign-ops">역할에 맞는 개발 계정을 선택해 주세요</Link></p>}
    {actor&&(adminPath&&!admin||reviewerPath&&!my)&&<p><Link to="/campaign-ops">이 화면에 접근할 수 있는 개발 계정 선택</Link></p>}
  </div>;
