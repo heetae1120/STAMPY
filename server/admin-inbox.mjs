@@ -8,11 +8,12 @@ export const inboxSources = [
   { kind: 'campaign_review', permission: 'campaign.manage', label: '캠페인 검토', sql: `
     SELECT c.id::text AS target, c.title, o.name AS detail,
       COALESCE((SELECT max(e.created_at) FROM audit_events e WHERE e.campaign_id=c.id AND e.action='campaign.state'), c.created_at) AS since,
-      '/admin?campaign='||c.id AS link
+      '/admin?campaign='||c.id AS link, c.version AS record_version
     FROM campaigns c JOIN organizations o ON o.id=c.organization_id WHERE c.state='pending'` },
   { kind: 'review_moderation', permission: 'review.moderate', label: '리뷰 검수', sql: `
     SELECT r.id::text AS target, c.title, u.nickname||' · '||r.revision||'차 제출' AS detail, s.submitted_at AS since,
-      '/admin?campaign='||c.id||'&status=selected' AS link
+      '/admin?campaign='||c.id||'&status=selected' AS link, r.revision AS record_version, s.content->>'url' AS url,
+      jsonb_array_length(c.details->'mission') AS missions
     FROM reviews r JOIN review_submissions s ON s.review_id=r.id AND s.revision=r.revision
     JOIN applications a ON a.id=r.application_id JOIN campaigns c ON c.id=a.campaign_id JOIN accounts u ON u.id=a.reviewer_id
     WHERE r.status='submitted'` },
@@ -87,7 +88,8 @@ export async function inbox(tx, actor, query, now) {
   const counts = {};
   for (const item of all) if (item.status !== 'snoozed') counts[item.kind] = (counts[item.kind] ?? 0) + 1;
   const kinds = inboxSources.filter(s => can(actor, s.permission)).map(({ kind, label }) => ({ kind, label, count: counts[kind] ?? 0 }));
-  return { items: filtered, kinds, view, canAssign: can(actor, 'inbox.assign') };
+  return { items: filtered, kinds, view, canAssign: can(actor, 'inbox.assign'),
+    canDecide: { campaign: can(actor, 'campaign.manage'), review: can(actor, 'review.moderate') } };
 }
 
 export async function assignees(tx, actor, query) {

@@ -2,11 +2,12 @@ import { Link, navigate } from '../router';
 import { displayTime } from '../phase02/model';
 import { DataState, useBusinessData } from '../business/model';
 import { send } from './model';
-import { Badge, Choice, ConsoleForm, Disclosure, Input, TextArea, kst } from './ui';
+import { Badge, Check, Choice, ConsoleForm, Disclosure, Input, TextArea, kst } from './ui';
 
 interface Item {kind:string;label:string;target:string;title:string;detail:string|null;since:string|null;link:string;status:string;
- assignee_id:string|null;assignee_name:string|null;priority:string;note:string;flag:string|null;snoozed_until:string|null;version:number;stale:boolean}
-interface InboxData {items:Item[];kinds:{kind:string;label:string;count:number}[];view:string;canAssign:boolean}
+ assignee_id:string|null;assignee_name:string|null;priority:string;note:string;flag:string|null;snoozed_until:string|null;version:number;stale:boolean;
+ record_version?:number;url?:string}
+interface InboxData {items:Item[];kinds:{kind:string;label:string;count:number}[];view:string;canAssign:boolean;canDecide:{campaign:boolean;review:boolean}}
 const views={active:'처리할 작업',mine:'내 작업',unassigned:'미배정',snoozed:'보류',all:'전체'};
 const statuses={open:'대기',in_progress:'처리 중',snoozed:'보류'};
 
@@ -24,6 +25,24 @@ function Triage({item,refresh}:{item:Item;refresh:()=>void}){
   </div>
   <TextArea label="내부 메모 (리뷰어·사업자에게 보이지 않아요)" name="note" value={item.note}/>
  </ConsoleForm>;
+}
+// Decisions go through the existing campaign state and review moderation APIs, so approval still awards
+// stamps and stickers exactly once through the Phase 04 path.
+function Decide({item,refresh}:{item:Item;refresh:()=>void}){
+ if(item.kind==='campaign_review')return <ConsoleForm button="검토 결과 저장" onDone={refresh} confirm="캠페인 검토 결과를 저장할까요?"
+  run={f=>send('/manage/campaigns/'+item.target+'/state',{state:f.get('state'),version:item.record_version,reason:f.get('reason')})}>
+  <div className="ac-fields"><Choice label="결과" name="state" options={{approved:'승인',changes:'보완 요청'}}/></div>
+  <TextArea label="사유 (사업자에게 전달돼요)" name="reason" required/>
+ </ConsoleForm>;
+ if(item.kind==='review_moderation')return <ConsoleForm button="검수 결과 저장" onDone={refresh} confirm="리뷰 검수 결과를 저장할까요? 승인하면 스탬프가 지급돼요."
+  run={f=>send('/admin/reviews/'+item.target+'/decision',{decision:f.get('decision'),revision:item.record_version,reason:f.get('reason'),
+   experienced:f.has('experienced'),mission:f.has('mission'),disclosed:f.has('disclosed')})}>
+  {item.url&&<p className="ac-note"><a className="link" href={item.url} target="_blank" rel="noreferrer">제출된 콘텐츠 열기</a> · 평점이나 긍정 표현은 검수 기준이 아니에요.</p>}
+  <div className="ac-fields"><Choice label="결과" name="decision" options={{approved:'승인',changes:'보완 요청',rejected:'반려'}}/></div>
+  <Check label="실제 체험을 확인했어요" name="experienced"/><Check label="필수 미션을 확인했어요" name="mission"/><Check label="제공 사실 표시를 확인했어요" name="disclosed"/>
+  <TextArea label="사유 (보완 요청·반려 시 필수)" name="reason"/>
+ </ConsoleForm>;
+ return null;
 }
 export default function Inbox({query,revision,refresh}:{query:URLSearchParams;revision:number;refresh:()=>void}){
  const view=query.get('view')??'active', kind=query.get('kind')??'';
@@ -54,6 +73,8 @@ export default function Inbox({query,revision,refresh}:{query:URLSearchParams;re
        {item.snoozed_until?' · '+displayTime(item.snoozed_until)+'까지 보류':''}</p>
       {item.note&&<p className="ac-note">메모: {item.note}</p>}
      </div>
+     {(item.kind==='campaign_review'&&d.canDecide.campaign||item.kind==='review_moderation'&&d.canDecide.review)&&
+      <Disclosure className="ac-inbox-edit" summary={item.kind==='campaign_review'?'검토하기':'검수하기'}><Decide item={item} refresh={refresh}/></Disclosure>}
      {d.canAssign&&<Disclosure className="ac-inbox-edit" summary="배정·메모"><Triage item={item} refresh={refresh}/></Disclosure>}
     </li>)}</ul>:<p className="muted">이 보기에서 처리할 작업이 없어요.</p>}
    </section>

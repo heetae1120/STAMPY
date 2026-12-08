@@ -157,3 +157,27 @@ test('06-B work inbox derives items from records, filters by permission and stor
  const log=await ctx.db.query("SELECT changes FROM audit_events WHERE action='inbox.update' ORDER BY created_at");
  assert.equal(log.rows.length,2);
 });
+
+test('06-B campaign and review decisions from the inbox reuse the existing award path once',async t=>{
+ const ctx=await start(t);
+ const {request,login,db}=ctx;
+ await login({ops:'operator',campaign:'campaign-admin',review:'review-admin',rookie:'rookie'});
+ const {review}=await approvedReview(ctx);
+ const box=await request('review','/admin/console/inbox?kind=review_moderation');
+ const item=box.items.find(i=>i.target===review.id);
+ assert.equal(item.record_version,1);
+ assert.equal(item.url,'https://blog.example.test/post');
+ assert.deepEqual(box.canDecide,{campaign:false,review:true});
+ const decision={decision:'approved',revision:item.record_version,experienced:true,mission:true,disclosed:true};
+ await request('campaign','/admin/reviews/'+review.id+'/decision',decision,403);
+ await request('review','/admin/reviews/'+review.id+'/decision',decision);
+ await request('review','/admin/reviews/'+review.id+'/decision',decision);
+ const ledger=(await db.query("SELECT amount FROM stamp_ledger WHERE account_id='rookie' AND review_id=$1",[review.id])).rows;
+ assert.deepEqual(ledger.map(r=>r.amount),[3]);
+ assert(!(await request('review','/admin/console/inbox')).items.some(i=>i.target===review.id));
+ let c=await request('ops','/manage/campaigns',ctx.draft({title:'담당자 검토'}));
+ c=await request('ops','/manage/campaigns/'+c.id+'/state',{state:'pending',version:c.version,reason:'검토 요청'});
+ await request('review','/manage/campaigns/'+c.id+'/state',{state:'approved',version:c.version,reason:'권한 없음'},403);
+ const pending=(await request('campaign','/admin/console/inbox?kind=campaign_review')).items[0];
+ await request('campaign','/manage/campaigns/'+c.id+'/state',{state:'changes',version:pending.record_version,reason:'대표 이미지 보완'});
+});

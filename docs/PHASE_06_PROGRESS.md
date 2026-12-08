@@ -46,6 +46,7 @@ Phase 05 의존성 처리 원칙: 06-C에서 리워드 상품·재고·교환·�
 - `server/migrations/005_admin_work_inbox.sql`: `admin_work_items`(담당자·상태·우선순위·보류·내부 메모·자동 표시, 낙관적 버전)
 - `server/admin-inbox.mjs`: 캠페인 검토, 리뷰 검수, 일정 변경 요청, 체험 분쟁 상태, 리뷰 마감 경과, 매장 검증, 리뷰어·사업자 문의를 실데이터에서 모음. 항목마다 필요한 권한으로 보기·배정을 제한. 배정 대상도 같은 권한을 가진 관리자만 허용. 현재 존재하는 작업에만 메모 가능. 변경은 감사 로그(`inbox.update`)
 - API: `GET /admin/console/inbox?view=active|mine|unassigned|snoozed|all&kind=`, `GET /admin/console/inbox/assignees?kind=`, `PATCH /admin/console/inbox/:kind/:target`
+- 작업함에서 캠페인 검토(승인·보완 요청)와 리뷰 검수(승인·보완·반려)를 바로 처리. 기존 `/manage/campaigns/:id/state`, `/admin/reviews/:id/decision` API를 그대로 호출해 스탬프·스티커 지급은 기존 경로에서 리뷰당 한 번만 일어남. 평점·긍정 표현은 검수 기준이 아니라고 화면에 표시
 - `app/admin/Inbox.tsx`, `app/admin/ui.tsx`(보조 버튼 기본 폼, 열 때만 불러오는 상세)
 
 ## 남은 작업
@@ -64,7 +65,7 @@ Phase 05 의존성 처리 원칙: 06-C에서 리워드 상품·재고·교환·�
 
 | 명령 | 결과 |
 | --- | --- |
-| `npm run test:phase06` | 2/2 통과 (06-A, 06-B) |
+| `npm run test:phase06` | 3/3 통과 (06-A, 06-B 작업함, 06-B 결정) |
 | `npm run test:phase02`, `test:phase03`, `test:phase04` | 통과 |
 | `npm run test:business-browser`, `test:reviewer-browser` | 통과 (`STAMPY_CHROME`=no-sandbox Chromium 래퍼) |
 | `npm run typecheck` | 통과 |
