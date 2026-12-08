@@ -26,7 +26,7 @@ test('reviewer workspace and discovery on desktop and mobile Chromium',async t=>
  await until(()=>evaluate('document.querySelector(".rv-save button")?.getAttribute("aria-pressed") === "true"'),'bookmark feedback');
  await open('/my/bookmarks');await waitFor('.rv-list li');
  await click('.rv-list li a');
- await waitFor('.p2-detail');
+ await waitFor('.p2-detail .rv-save button');
  assert(await evaluate('document.querySelector(".p2-detail .rv-save button").getAttribute("aria-pressed") === "true"'));
  await cdp('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});
  await open('/my/calendar');await waitFor('.rv-calendar');

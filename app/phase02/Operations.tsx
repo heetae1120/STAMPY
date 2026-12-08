@@ -56,7 +56,8 @@ export default function Operations(){
  const result=useRemote<Report>(campaignsView&&id?'/manage/campaigns/'+id+'/report':'',rev);
  const overview=useRemote<Overview>(campaignsView&&!id?'/admin/overview':'',rev);
  const saved=useRemote<SavedCampaign[]>(actor?.role==='reviewer'&&(browse||detail)?'/reviewer/bookmarks':'',rev);
- const bookmarks=actor?.role==='reviewer'?new Set(saved.data?.map(item=>item.id)):undefined;
+ // Unknown until the saved list arrives: a button shown earlier would read “찜하기” for an item that is already saved (Phase 08).
+ const bookmarks=actor?.role==='reviewer'&&saved.data?new Set(saved.data.map(item=>item.id)):undefined;
  const change=async(url:string,body:unknown,method?:string)=>{await api(url,body,method);refresh();};
  const error=[campaigns,campaign,accounts,meta,manage,managed,result,overview,saved].find(resource=>resource.error)?.error;
  return <div className="wrap p2">
@@ -76,7 +77,7 @@ export default function Operations(){
     {actor&&<ActionForm button="개발 계정 종료" run={()=>change('/dev/logout',{})}>{null}</ActionForm>}
    </section>}
    {browse&&<section><h1 className="h1">체험단 모집</h1><PublishedBanners audience={actor?.role==='business'?'business':'reviewer'}/>{query.get('view')==='recommended'&&!recommended&&<p><Link to="/campaign-ops">맞춤 추천을 보려면 리뷰어 개발 계정을 선택하세요.</Link></p>}<CampaignFilters query={query} key={query.toString()}/>
-    {recommended?<Recommendations query={filters} saved={bookmarks??new Set()} refresh={refresh} revision={rev}/>:
+    {recommended?<Recommendations query={filters} saved={bookmarks} refresh={refresh} revision={rev}/>:
      campaigns.data?<CampaignResults rows={campaigns.data} map={query.get('view')==='map'} query={query} bookmarks={bookmarks} refresh={refresh}/>:!error&&<p role="status">체험단을 불러오는 중…</p>}
    </section>}
    {detail&&(campaign.data?<CampaignDetails c={campaign.data} actor={actor} reload={refresh} bookmarked={bookmarks?.has(campaign.data.id)}/>:!error&&<p role="status">상세 내용을 불러오는 중…</p>)}

@@ -34,3 +34,23 @@
 - **기존 기능**: 마크업·선택자·API 호출 그대로. 테스트 선택자 한 곳(`admin-browser`의 로딩 대기)에 새 스켈레톤을 추가했다(조건 완화 아님).
 - **검증**: `typecheck` 통과, `npm test` 9/9, `test:business-browser`·`test:reviewer-browser`·`test:admin-browser`·`test:analytics-browser` 각 1/1. 공개 6쪽 320px 넘침 0.
 - **결정**: 사업자 사이드바는 기존 테스트가 요구하는 sticky를 유지하고 열 배경만 고정 의사 요소로 칠했다. 캘린더 날짜 칸은 320px에서 7열 때문에 폭 38px(WCAG 2.2 최소 24px은 충족) — DESIGN.md 40px 기준의 예외로 기록.
+
+## 08-C 홈 · 브랜드 히어로 · CMS 배너 (완료)
+
+- **대상**: 홈(`/`) 공개·로컬 빌드, 히어로, 보물지도 섬 링크, 운영 배너.
+- **발견→해결**
+  - P1-3 로컬 홈이 데모 체험단·데모 숫자를 보여 줌 → 로컬 빌드는 `GET /campaigns?state=open&sort=deadline` 결과만 쓴다. 섬 배지의 "모집 중 N"도 같은 응답에서 센다. 요청 실패 때는 오류 상태와 다시 시도 버튼을 보이고 데모로 바꾸지 않는다.
+  - 운영자가 게시한 CMS 배너(`/content?kind=banner`)를 히어로 바로 아래에 표시(로컬 빌드, 지연 로드).
+  - 섬 → 서버 카테고리 매핑(`app/phase02/islands.ts`). 섬 하나가 여러 서버 카테고리를 묶어서(맛있는 마을 = restaurant·cafe·food) 목록 API가 쉼표 목록을 받도록 넓혔다. 서버 카테고리가 없는 "홈데코 정원"은 숫자를 보이지 않고 전체 목록으로 연결한다(0으로 꾸미지 않음).
+  - 공용 서버 캠페인 카드 `ServerCampaignCard` — 사진이 없으면 섬 색 바탕 + 스티커 + "사진 준비 중".
+  - 히어로 h1을 슬로건 "경험을 모으는 가장 즐거운 모험"으로. 로컬 빌드에서는 데모 인기 체험단 목록을 감춤.
+  - 섹션 eyebrow 제거(DESIGN.md: eyebrow는 페이지 h1 위에만). 한 화면 안 두 번째 `.btn-primary`("내 주변 체험단 찾기")를 보조 버튼으로. 장식 화살표 `aria-hidden`.
+  - 로컬 홈의 데모 스탬프 요약·리워드 카드 → 마이페이지·리워드샵 안내 문구(공개 리워드 API 없음).
+- **백엔드 변경 (최소)**
+  - 문제: 섬 하나 = 서버 카테고리 여러 개라 목록 필터 하나로 표현할 수 없음.
+  - 변경: `GET /api/v1/campaigns`의 `category`가 쉼표 목록을 받음(`server/campaigns.mjs`). 응답 형식 같음.
+  - 호환: 값 하나는 그대로 동작. 공백·빈 키 무시, 모르는 키는 결과 없음. 권한 변화 없음(공개 목록).
+  - 테스트: `tests/phase08.test.mjs`(`npm run test:phase08`) — 변경 전 코드에서 실패, 변경 후 통과 확인.
+- **함께 고친 것**: 리뷰어 찜 버튼이 찜 목록을 받기 전 "찜하기"로 잠깐 보이던 문제(이미 찜한 항목을 잘못 표시, `test:reviewer-browser` 간헐 실패 원인). 목록을 받은 뒤에만 버튼을 그린다. 테스트는 버튼이 나타날 때까지 기다리도록 대기만 추가(단언 그대로).
+- **바뀐 파일**: `app/pages/Home.tsx`, `app/components/HomeHero.tsx`, `app/art/TreasureMap.tsx`, `app/phase02/{islands.ts,CampaignCard.tsx,Operations.tsx}`, `app/reviewer/{Discovery,Workspace}.tsx`, `app/styles/{home,system}.css`, `server/campaigns.mjs`, `tests/{phase08,reviewer-browser}.test.mjs`, `docs/API_SPEC.md`.
+- **검증**: `typecheck`, `npm test` 9/9, `test:phase02` 1/1, `test:phase03` 1/1, `test:phase04` 2/2, `test:phase08` 1/1, 브라우저 4종 각 1/1(리뷰어 4회 연속 통과). 감사 서버(실제 API로 모집 중 3건·배너 1건 생성)에서 390·1440 캡처 확인, 넘침 0.

@@ -10,6 +10,8 @@ import { Sticker } from '../art/Sticker';
 import { Chest, InkBurst, Sparkle, StampImprint, StampTool } from '../art/Deco';
 import { Island } from '../art/Island';
 import { StampIcon, reducedMotion } from './ui';
+import { localCampaignMode } from '../phase02/model';
+import { islandHref } from '../phase02/islands';
 
 const INTRO_KEY = 'stampy.hero.seen';
 
@@ -38,21 +40,22 @@ function HeroPop({ kind, onClose }: { kind: 'chest' | 'sticker'; onClose: () => 
     document.addEventListener('keydown', onKey);
     return () => { document.removeEventListener('keydown', onKey); prev?.focus?.(); };
   }, [onClose]);
-  const picks = REWARDS.filter(r => (stock[r.id] ?? 0) > 0).slice(0, 3);
+  // The local build has no public reward catalogue API, so it shows no demo products here.
+  const picks = localCampaignMode ? [] : REWARDS.filter(r => (stock[r.id] ?? 0) > 0).slice(0, 3);
   return (
     <div ref={ref} className={'hero-pop hero-pop-' + kind} role="dialog" aria-label={kind === 'chest' ? '리워드 미리보기' : '스티커북 소개'}>
       <button className="modal-close" onClick={onClose} aria-label="닫기">×</button>
       {kind === 'chest' ? <>
         <h2 className="h3" tabIndex={-1}>보물상자 속 진짜 선물</h2>
         <p className="small muted">무작위 뽑기가 아니에요. 리워드샵에서 <b>직접 고른 상품</b>을 스탬프로 교환해요.</p>
-        <ul className="pop-rewards">
+        {picks.length > 0 && <ul className="pop-rewards">
           {picks.map(r => (
             <li key={r.id}><Link to={'/rewards/' + r.slug}>
               <img src={r.image} alt="" loading="lazy" /><span><small>{brandById(r.brandId).name}</small>{r.name}</span>
               <b className="pop-cost"><StampIcon size={18} /><span className="num">{r.cost}</span></b>
             </Link></li>
           ))}
-        </ul>
+        </ul>}
         <Link to="/rewards" className="btn btn-sm btn-yellow">리워드샵 둘러보기</Link>
       </> : <>
         <h2 className="h3" tabIndex={-1}>경험이 스티커로 남아요</h2>
@@ -212,7 +215,7 @@ export function HomeHero({ counts }: { counts: Partial<Record<CategoryId, number
       <div className="wrap hero-grid">
         <div className="hero-copy">
           <p className="eyebrow"><Sparkle size={18} /> Treasure Map × Sticker Collection</p>
-          <h1 id="hero-title" className="h-display">리뷰로 떠나는<br /><span className="hl">작은 보물찾기</span></h1>
+          <h1 id="hero-title" className="h-display">경험을 모으는<br /><span className="hl">가장 즐거운 모험</span></h1>
           <p className="lead">제품을 써 보거나 매장에 방문하고,{' '}<br />블로그·인스타그램에 리뷰를 남겨요.{' '}<br />검수를 통과한 리뷰마다 스탬프가 쌓여요.</p>
           <div className="hero-cta">
             <Link className="btn btn-primary" to="/explore">보물지도 펼쳐보기 <span className="arrow" aria-hidden="true">→</span></Link>
@@ -267,9 +270,9 @@ export function HomeHero({ counts }: { counts: Partial<Record<CategoryId, number
         <p className="hero-cats-title">어느 섬으로 떠나볼까요?</p>
         <ul>
           {CATEGORIES.filter(c => c.id !== 'etc').map(c => (
-            <li key={c.id}><Link to={'/experiences?category=' + c.id} style={{ background: c.color }}>
+            <li key={c.id}><Link to={islandHref(c.id)} style={{ background: c.color }}>
               <Island cat={c.id} top={c.color} side={c.deep} size={96} />
-              <b>{c.island}</b><span>모집 중 {counts[c.id] ?? 0}</span>
+              <b>{c.island}</b>{counts[c.id] !== undefined && <span>모집 중 {counts[c.id]}</span>}
             </Link></li>
           ))}
         </ul>

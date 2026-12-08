@@ -98,7 +98,7 @@ function Dashboard({data,revision,refresh}:{data:ReviewerData;revision:number;re
      <Link to="/my/notifications">전체 알림</Link> · <Link to="/my/calendar">활동 캘린더</Link>
    </section>
    <section className="rv-section"><h2>나의 체험단</h2><ActivityList rows={data.applications}/></section>
-   <Recommendations saved={new Set(saved.data?.map(x=>x.id))} revision={revision} refresh={refresh}/>
+   <Recommendations saved={saved.data?new Set(saved.data.map(x=>x.id)):undefined} revision={revision} refresh={refresh}/>
  </>;
 }
 export default function Workspace({path,query,revision,refresh}:{path:string;query:URLSearchParams;revision:number;refresh:()=>void}){

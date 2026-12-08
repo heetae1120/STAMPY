@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Suspense, lazy, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { CategoryId } from '../api/types';
 import { CATEGORIES, REWARDS, STICKERS, campaignStatus, stickerById } from '../data/catalog';
 import { useDemo, useSession } from '../api/hooks';
@@ -15,11 +15,27 @@ import { Sticker } from '../art/Sticker';
 import { Chest, Sparkle, StampImprint, Star } from '../art/Deco';
 import { TreasureMap } from '../art/TreasureMap';
 import { markerHtml } from '../components/map/NaverExperienceMap';
+import { localCampaignMode, type Campaign as ServerCampaign } from '../phase02/model';
+import { islandCounts, islandHref } from '../phase02/islands';
+import { ServerCampaignCard } from '../phase02/CampaignCard';
+import { useBusinessData, errorText } from '../business/model';
+import { Skeleton, StateView } from '../components/system';
 
-function SectionHead({ eyebrow, title, lead }: { eyebrow: string; title: ReactNode; lead?: ReactNode }) {
+// CMS banners (GET /content?kind=banner) exist only on the development server; loaded lazily so the public bundle stays small.
+const LocalBanners = localCampaignMode ? lazy(() => import('../admin/Published')) : null;
+
+/** Open campaigns from the development server. Errors are shown as errors, never replaced by demo cards. */
+function LocalFeatured({ state }: { state: { data?: ServerCampaign[]; error?: unknown } }) {
+  if (state.error) return <StateView kind="error" compact level={3} title="체험단을 불러오지 못했어요" actions={<Link className="btn btn-sm" to="/experiences">체험단 목록 열기</Link>}>{errorText(state.error)}</StateView>;
+  if (!state.data) return <Skeleton rows={3} block />;
+  if (!state.data.length) return <StateView title="지금 모집 중인 체험단이 없어요" actions={<Link className="btn btn-sm" to="/experiences?state=scheduled">모집 예정 보기</Link>}>새 체험단이 열리면 이곳에 마감이 가까운 순서로 보여 드려요.</StateView>;
+  return <ul className="xgrid xgrid-scroll">{state.data.slice(0, 6).map((c, i) => <Reveal as="li" key={c.id} delay={i * 60}><ServerCampaignCard c={c} /></Reveal>)}</ul>;
+}
+
+// Section heads carry no eyebrow: DESIGN.md keeps the eyebrow above the page h1 only.
+function SectionHead({ title, lead }: { title: ReactNode; lead?: ReactNode }) {
   return (
     <Reveal className="section-head">
-      <p className="eyebrow">{eyebrow}</p>
       <h2 className="h2">{title}</h2>
       {lead && <p className="lead">{lead}</p>}
     </Reveal>
@@ -71,7 +87,6 @@ function AdventureTrail() {
     <section className="section trail-sec" aria-labelledby="trail-title">
       <div className="wrap">
         <Reveal className="section-head">
-          <p className="eyebrow">Adventure Begins</p>
           <h2 id="trail-title" className="h2">모든 보물찾기는<br />작은 발견에서 시작돼요</h2>
           <p className="lead">다섯 걸음이면 첫 번째 보물에 닿아요.</p>
         </Reveal>
@@ -133,14 +148,14 @@ function BookShowcase() {
   return (
     <section className="section book-sec" aria-labelledby="book-title">
       <div className="wrap">
-        <SectionHead eyebrow="Your Sticker Book" title={<span id="book-title">하나씩 모으다 보면,<br />나만의 이야기가 완성돼요</span>}
+        <SectionHead title={<span id="book-title">하나씩 모으다 보면,<br />나만의 이야기가 완성돼요</span>}
           lead="리뷰 미션이 승인되면 그 브랜드의 스티커가 붙어요. 스티커를 누르면 그때의 리뷰 기록을 다시 볼 수 있어요." />
         <div ref={ref} className="book-stage">
           <span className="book-badge"><StickerIcon size={24} /> 스티커는 교환해도 사라지지 않는 수집 기록이에요 <span className="badge badge-demo">예시</span></span>
           <StickerBook pages={pages} open={inView} onPick={setPick} label="예시 스티커북" />
           {fresh && <p className="book-toast" role="status"><Sparkle size={18} /> 새 스티커 ‘첫 번째 모험’을 모았어요!</p>}
         </div>
-        <Reveal className="center-cta"><Link className="btn" to="/my/stickerbook">나의 스티커북 열기 <span className="arrow">→</span></Link></Reveal>
+        <Reveal className="center-cta"><Link className="btn" to="/my/stickerbook">나의 스티커북 열기 <span className="arrow" aria-hidden="true">→</span></Link></Reveal>
       </div>
       {pick && (
         <Modal title={pick.def.name} onClose={() => setPick(null)}>
@@ -173,17 +188,19 @@ function ShopSection({ balance }: { balance: number | null }) {
   return (
     <section className="section shop-sec" aria-labelledby="shop-title">
       <div className="wrap">
-        <SectionHead eyebrow="Treasure Reward Shop" title={<span id="shop-title">모은 스탬프로<br />상품을 직접 골라요</span>}
+        <SectionHead title={<span id="shop-title">모은 스탬프로<br />상품을 직접 골라요</span>}
           lead="스탬프로 교환할 상품은 직접 골라요. 상자에서 무작위로 나오는 뽑기가 아니에요." />
         <div ref={ref} className={'shop-stage' + (open ? ' is-open' : '')}>
           <button type="button" className="shop-chest" onClick={() => setOpen(o => !o)} aria-expanded={open} aria-controls="shop-rewards" aria-label={open ? '보물상자 닫기' : '보물상자 열기'}>
             <Chest size={230} open={open} />
           </button>
-          <ul id="shop-rewards" className="shop-rewards">
-            {picks.map((r, i) => <li key={r.id} style={{ ['--i' as string]: i }}><RewardCard r={r} stock={stock[r.id] ?? 0} balance={balance} /></li>)}
-          </ul>
+          {localCampaignMode
+            ? <p id="shop-rewards" className="shop-local muted">교환 상품과 재고는 리뷰어로 로그인한 리워드샵에서 서버 기록으로 보여 드려요.</p>
+            : <ul id="shop-rewards" className="shop-rewards">
+              {picks.map((r, i) => <li key={r.id} style={{ ['--i' as string]: i }}><RewardCard r={r} stock={stock[r.id] ?? 0} balance={balance} /></li>)}
+            </ul>}
         </div>
-        <Reveal className="center-cta"><Link className="btn btn-yellow" to="/rewards">리워드샵 전체 보기 <span className="arrow">→</span></Link></Reveal>
+        <Reveal className="center-cta"><Link className="btn btn-yellow" to="/rewards">리워드샵 전체 보기 <span className="arrow" aria-hidden="true">→</span></Link></Reveal>
       </div>
     </section>
   );
@@ -201,23 +218,26 @@ export default function Home() {
     const bal = user ? balanceOf(s, user.id) : null;
     return { counts, featured, applied, bal };
   });
+  const local = useBusinessData<ServerCampaign[]>(localCampaignMode ? '/campaigns?state=open&sort=deadline' : '');
+  // Locally the island counts come from the server; while loading or on error no badge is shown (never 0 by guess).
+  const counts = localCampaignMode ? (local.data ? islandCounts(local.data) : {}) : data.counts;
   const balance = data.bal?.available ?? null;
   const nextReward = REWARDS.filter(r => r.cost > (balance ?? 7)).sort((a, b) => a.cost - b.cost)[0];
   const shownBalance = balance ?? 7;
 
   return (
     <>
-      <HomeHero counts={data.counts} />
+      <HomeHero counts={counts} />
+      {LocalBanners && <Suspense fallback={null}><div className="wrap home-banners"><LocalBanners audience="all" /></div></Suspense>}
 
       <section className="section nearby-sec" aria-labelledby="nearby-title">
         <div className="wrap">
           <Reveal className="nearby-cta">
             <div>
-              <p className="eyebrow">Nearby Experiences</p>
               <h2 id="nearby-title" className="h2">지금 있는 곳 근처의<br />방문형 체험단을 지도에서 찾아요</h2>
               <p className="lead">카페, 식당, 미용실, 공방처럼 직접 방문하는 체험단을 네이버 지도에서 위치로 찾아요. 주소와 위치를 확인한 매장만 표시돼요.</p>
               <div className="row-btns">
-                <Link className="btn btn-primary" to="/experiences?view=map">내 주변 체험단 찾기 <span className="arrow" aria-hidden="true">→</span></Link>
+                <Link className="btn" to="/experiences?view=map">내 주변 체험단 찾기 <span className="arrow" aria-hidden="true">→</span></Link>
                 <Link className="btn btn-ghost" to="/explore">일러스트 보물지도 보기</Link>
               </div>
             </div>
@@ -234,16 +254,16 @@ export default function Home() {
 
       <section className="section islands-sec" aria-labelledby="islands-title">
         <div className="wrap">
-          <SectionHead eyebrow="Explore Brand Islands" title={<span id="islands-title">오늘은 어떤 브랜드를<br />만나볼까요?</span>} lead="섬을 누르면 그 카테고리에서 모집 중인 체험단을 볼 수 있어요." />
+          <SectionHead title={<span id="islands-title">오늘은 어떤 브랜드를<br />만나볼까요?</span>} lead="섬을 누르면 그 카테고리에서 모집 중인 체험단을 볼 수 있어요." />
           <ul className="island-grid">
             {CATEGORIES.filter(c => c.id !== 'etc').map((c, i) => (
               <Reveal as="li" key={c.id} delay={i * 70}>
-                <Link to={'/experiences?category=' + c.id} className="island-card" style={{ ['--c' as string]: c.color }}>
+                <Link to={islandHref(c.id)} className="island-card" style={{ ['--c' as string]: c.color }}>
                   <Island cat={c.id} top={c.color} side={c.deep} size={210} />
                   <span className="en">{c.en}</span>
                   <b className="h3">{c.island}</b>
                   <span className="muted small">{c.blurb}</span>
-                  <span className="island-count">모집 중 <b className="num">{data.counts[c.id] ?? 0}</b></span>
+                  {counts[c.id] !== undefined && <span className="island-count">모집 중 <b className="num">{counts[c.id]}</b></span>}
                 </Link>
               </Reveal>
             ))}
@@ -255,15 +275,14 @@ export default function Home() {
         <div className="wrap">
           <div className="featured-head">
             <Reveal>
-              <p className="eyebrow">Featured Adventures</p>
               <h2 id="featured-title" className="h2">지금 신청할 수 있는 체험단</h2>
-              <p className="lead">마감이 가까운 순서로 모았어요. 모든 체험단과 상품은 데모 예시예요.</p>
+              <p className="lead">{localCampaignMode ? '개발 서버에 등록된 모집 중 체험단을 마감이 가까운 순서로 모았어요.' : '마감이 가까운 순서로 모았어요. 모든 체험단과 상품은 데모 예시예요.'}</p>
             </Reveal>
             <Link className="btn btn-sm" to="/experiences">전체 체험단 보기 →</Link>
           </div>
-          <ul className="xgrid xgrid-scroll">
+          {localCampaignMode ? <LocalFeatured state={local} /> : <ul className="xgrid xgrid-scroll">
             {data.featured.map((c, i) => <Reveal as="li" key={c.id} delay={i * 60}><ExperienceCard c={c} applied={data.applied[c.id]} /></Reveal>)}
-          </ul>
+          </ul>}
         </div>
       </section>
 
@@ -272,7 +291,6 @@ export default function Home() {
       <section className="section stamps-sec" aria-labelledby="stamps-title">
         <div className="wrap stamps-grid">
           <Reveal>
-            <p className="eyebrow">Collect Your Stamps</p>
             <h2 id="stamps-title" className="h2">좋은 경험을 기록할수록,<br />스탬프가 차곡차곡</h2>
             <p className="lead">스탬프는 리워드샵에서 상품으로 바꿀 수 있는 재화예요. 리뷰를 제출하면 바로 쌓이지 않고, 운영팀이 미션 수행을 확인한 뒤 지급돼요.</p>
             <ol className="flow-chips" aria-label="스탬프가 지급되는 과정">
@@ -282,12 +300,14 @@ export default function Home() {
           </Reveal>
           <Reveal className="stamps-card-col">
             <StampCard filled={shownBalance} total={10} animateFrom={Math.max(0, shownBalance - 3)} note={balance === null ? '예시' : '나의 스탬프'} />
-            <div className="stamps-summary card">
+            {/* Locally the balance lives on the server ledger (마이페이지), so the demo summary is not shown. */}
+            {!localCampaignMode && <div className="stamps-summary card">
               <div><span className="muted small">{balance === null ? '예시 보유 스탬프' : '교환 가능 스탬프'}</span><b className="num big">{shownBalance}</b></div>
               {nextReward && <div><span className="muted small">다음 교환까지</span><b className="num big">{nextReward.cost - shownBalance}</b><span className="tiny muted">{nextReward.name} ({nextReward.cost}개)</span></div>}
               {data.bal && data.bal.pending > 0 && <div><span className="muted small">검수 중 (적립 예정)</span><b className="num big">{data.bal.pending}</b></div>}
-            </div>
-            {!user && <p className="tiny muted center">로그인하면 나의 실제 스탬프와 남은 수량을 보여드려요.</p>}
+            </div>}
+            {localCampaignMode ? <p className="tiny muted center">도장판은 예시예요. 내 스탬프는 <Link className="link" to="/my/stamps">스탬프 내역</Link>에서 서버 원장으로 확인해요.</p>
+              : !user && <p className="tiny muted center">로그인하면 나의 실제 스탬프와 남은 수량을 보여드려요.</p>}
           </Reveal>
         </div>
       </section>
@@ -306,8 +326,8 @@ export default function Home() {
             </div>
             <h2 id="final-title" className="h1">당신의 첫 번째 보물은<br />무엇일까요?</h2>
             <p className="lead">지도를 펼치고, 마음이 가는 섬부터 들러보세요.</p>
-            <Link className="btn btn-primary" to={user ? '/explore' : '/login?next=/explore'}>보물지도에서 체험단 고르기 <span className="arrow">→</span></Link>
-            <p className="tiny muted" style={{ marginTop: 12 }}>스티커 {STICKERS.length}종 · 데모 체험단과 상품으로 전체 과정을 체험해 볼 수 있어요</p>
+            <Link className="btn btn-primary" to={user ? '/explore' : '/login?next=/explore'}>보물지도에서 체험단 고르기 <span className="arrow" aria-hidden="true">→</span></Link>
+            <p className="tiny muted" style={{ marginTop: 12 }}>스티커 {STICKERS.length}종 · {localCampaignMode ? '개발 서버의 가상 체험단으로 전체 과정을 확인할 수 있어요' : '데모 체험단과 상품으로 전체 과정을 체험해 볼 수 있어요'}</p>
           </Reveal>
         </div>
       </section>

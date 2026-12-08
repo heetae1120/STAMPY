@@ -122,3 +122,6 @@ a.ui-stat:hover { border-color: var(--line-strong); transform: translateY(-2px);
   .ui-bar > i { animation: none; }
   a.ui-stat:hover { transform: none; }
 }
+
+/* Buttons inside a card whose title link is stretched over the card stay clickable. */
+.xcard-foot :is(button, a:not(.stretched)), .xcard-meta :is(button, a) { position: relative; z-index: 2; }

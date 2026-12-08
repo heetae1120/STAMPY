@@ -318,3 +318,8 @@
 .hero-stage.is-intro:not(.is-unfolded) .hero-map { background-color: transparent; box-shadow: none; }
 .hero-stage.is-intro:not(.is-unfolded) .hero-map > .tape { opacity: 0; }
 .hero-map > .tape { transition: opacity .4s .3s; }
+
+/* Phase 08: local (server) build home */
+.home-banners { display: grid; gap: var(--s-3); margin-top: var(--s-5); }
+.home-banners:empty { display: none; }
+.shop-local { max-width: 30em; margin: var(--s-2) 0 0; text-align: center; font-size: var(--fs-14); }

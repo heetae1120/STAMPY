@@ -1,5 +1,6 @@
 // The STAMPY treasure map (1200×800). Islands are real links into the experience list;
 // the chest opens the reward preview. Decorative pieces are aria-hidden.
+import { islandHref } from '../phase02/islands';
 import type { MouseEvent } from 'react';
 import type { CategoryId } from '../api/types';
 import { CATEGORIES } from '../data/catalog';
@@ -127,7 +128,7 @@ export function TreasureMap({ counts = {}, interactive = true, selected, onSelec
         const p = ISLAND_POS[cat];
         const meta = CATEGORIES.find(c => c.id === cat)!;
         const n = counts[cat];
-        const to = '/experiences?category=' + cat;
+        const to = islandHref(cat);
         const label = `${meta.island}${n !== undefined ? `, 모집 중 ${n}개` : ''}: 체험단 보기`;
         const body = (
           <g className="map-island-art" transform={`translate(${p.x} ${p.y}) scale(${p.s})`}><g className="map-pop">
