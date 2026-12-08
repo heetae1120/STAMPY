@@ -292,7 +292,7 @@ a.act-title:hover { color: var(--grape); }
 .lg-reason small { font-size: 12px; color: var(--ink-2); }
 .lg-amt { grid-area: a; justify-self: end; font-size: 19px; }
 .lg-bal { grid-area: b; justify-self: end; }
-.lg-earn .lg-amt, .lg-refund .lg-amt { color: var(--ok); } .lg-spend .lg-amt { color: var(--bad); }
+.lg-earn .lg-amt, .lg-refund .lg-amt { color: var(--ok-ink); } .lg-spend .lg-amt { color: var(--bad-ink); }
 .approval { display: grid; grid-template-columns: 140px 1fr; gap: 20px; align-items: center; padding: 20px 24px; margin-bottom: 18px; background: var(--lav-l); border-color: var(--ink-3); box-shadow: var(--shadow-up); }
 .approval-stamp { position: relative; height: 130px; display: grid; place-items: end center; }
 .ap-tool { position: absolute; top: 0; left: 50%; transform: translate(-50%, -10px); transition: transform .25s ease-in; }
@@ -336,7 +336,7 @@ a.act-title:hover { color: var(--grape); }
 /* ---------- Responsive ---------- */
 @media (max-width: 1100px) {
   .detail-grid { grid-template-columns: minmax(0, 1fr) 340px; }
-  .explore-grid { grid-template-columns: 1fr; }
+  .explore-grid { grid-template-columns: minmax(0, 1fr); }
   .explore-panel { position: static; min-height: 0; }
   .flow8 { grid-template-columns: repeat(2, 1fr); }
   .shop-head-grid { grid-template-columns: 1fr 280px; }
@@ -352,7 +352,7 @@ a.act-title:hover { color: var(--grape); }
   .chapter, .chapter.is-flip { grid-template-columns: 1fr; gap: 18px; padding: 16px; }
   .chapter.is-flip .chapter-art { order: 0; }
   .chapter-art { min-height: 220px; }
-  .promise-list, .diff-grid, .fair-grid, .inquiry-grid, .brands-hero-grid, .my-grid, .profile-grid, .stamps-layout { grid-template-columns: 1fr; }
+  .promise-list, .diff-grid, .fair-grid, .inquiry-grid, .brands-hero-grid, .my-grid, .profile-grid, .stamps-layout { grid-template-columns: minmax(0, 1fr); }
   .exchange { grid-template-columns: 1fr; justify-items: center; text-align: center; }
   .my-stats, .stamp-dash { grid-template-columns: 1fr 1fr; }
   .adm-body { grid-template-columns: 1fr; }

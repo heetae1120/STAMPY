@@ -18,8 +18,12 @@ createServer(async (req, res) => {
   try { rel = decodeURIComponent(url.pathname.slice(BASE.length - 1)); }
   catch { res.writeHead(400); return res.end(); }
   const asset = /^\/(?:assets|vendor)\/[\w./-]+$/.test(rel) || rel === '/styles.css';
-  if (rel.split('/').some(part => part.startsWith('.')) || !asset && !PAGES.test(rel)) {
-    res.writeHead(404); return res.end();
+  if (rel.split('/').some(part => part.startsWith('.'))) { res.writeHead(404); return res.end(); }
+  if (!asset && !PAGES.test(rel)) {
+    // Same as GitHub Pages: unknown page paths get the app's 404.html, not an empty body.
+    const body = await readFile(join(ROOT, '404.html')).catch(() => 'not found');
+    res.writeHead(404, { 'content-type': 'text/html; charset=utf-8' });
+    return res.end(body);
   }
   let file = resolve(ROOT, '.' + rel);
   if (file !== ROOT && !file.startsWith(ROOT + sep)) { res.writeHead(403); return res.end(); }
