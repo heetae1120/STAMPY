@@ -1,5 +1,6 @@
 import { PERMISSIONS, requirePermission } from './admin-permissions.mjs';
 import { dashboard } from './admin-dashboard.mjs';
+import { assignees, inbox, updateWorkItem } from './admin-inbox.mjs';
 import { requireThat } from './validation.mjs';
 
 // Phase 06 admin console API. Each route declares the permission the HTTP guard checks before it runs;
@@ -16,4 +17,8 @@ export function registerAdminConsoleRoutes(route) {
     requirePermission(actor, 'dashboard.read');
     return dashboard(tx, actor, query, now);
   });
+  admin('GET', /^\/admin\/console\/inbox$/, 'inbox.read', ({ tx, actor, query, now }) => inbox(tx, actor, query, now));
+  admin('GET', /^\/admin\/console\/inbox\/assignees$/, 'inbox.read', ({ tx, actor, query }) => assignees(tx, actor, query));
+  admin('PATCH', /^\/admin\/console\/inbox\/([a-z_]+)\/([^/]+)$/, 'inbox.assign',
+    ({ tx, actor, m, b, now }) => updateWorkItem(tx, actor, m[1], decodeURIComponent(m[2]), b, now));
 }

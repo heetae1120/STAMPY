@@ -110,3 +110,50 @@ test('06-A roles, server-side permission guard and dashboard',async t=>{
  await assert.rejects(db.query('DELETE FROM stamp_ledger'),/append-only/);
  await assert.rejects(db.query('TRUNCATE audit_events'),/append-only/);
 });
+
+test('06-B work inbox derives items from records, filters by permission and stores triage safely',async t=>{
+ const ctx=await start(t);
+ const {request,login,draft,at}=ctx;
+ await login({ops:'operator',campaign:'campaign-admin',review:'review-admin',content:'content-admin',support:'support-admin',rookie:'rookie'});
+ let c=await request('ops','/manage/campaigns',draft({title:'검토 대기 캠페인'}));
+ c=await request('ops','/manage/campaigns/'+c.id+'/state',{state:'pending',version:c.version,reason:'검토 요청'});
+ const box=await request('ops','/admin/console/inbox');
+ const item=box.items.find(i=>i.kind==='campaign_review'&&i.target===c.id);
+ assert(item&&item.status==='open'&&item.version===0);
+ assert.equal(box.kinds.find(k=>k.kind==='campaign_review').count,1);
+ // Visibility follows permissions; content managers have no inbox at all.
+ assert(!(await request('review','/admin/console/inbox')).items.some(i=>i.kind==='campaign_review'));
+ assert((await request('campaign','/admin/console/inbox')).items.some(i=>i.target===c.id));
+ await request('content','/admin/console/inbox',undefined,403);
+ await request('ops','/admin/console/inbox?kind=unknown',undefined,422);
+ const path='/admin/console/inbox/campaign_review/'+c.id;
+ // Assigning needs inbox.assign plus the item's own permission, and the assignee must hold that permission too.
+ await request('campaign',path,{status:'in_progress',version:0},403,'PATCH');
+ await request('ops',path,{status:'in_progress',version:0,assigneeId:'review-admin'},404,'PATCH');
+ const people=await request('ops','/admin/console/inbox/assignees?kind=campaign_review');
+ assert(people.some(p=>p.id==='campaign-admin')&&!people.some(p=>p.id==='review-admin'));
+ const saved=await request('ops',path,{status:'in_progress',version:0,assigneeId:'campaign-admin',priority:'high',note:'정원 확인 필요'},200,'PATCH');
+ assert.equal(saved.version,1);
+ await request('ops',path,{status:'open',version:0},409,'PATCH');
+ const mine=await request('campaign','/admin/console/inbox?view=mine');
+ assert.equal(mine.items[0].note,'정원 확인 필요');
+ assert.equal(mine.items[0].priority,'high');
+ // Snoozing hides the item from the active view until the chosen time.
+ await request('ops',path,{status:'snoozed',version:1,snoozedUntil:at(24*15)},422,'PATCH');
+ await request('ops',path,{status:'snoozed',version:1,snoozedUntil:at(5)},200,'PATCH');
+ assert(!(await request('ops','/admin/console/inbox')).items.some(i=>i.target===c.id));
+ assert((await request('ops','/admin/console/inbox?view=snoozed')).items.some(i=>i.target===c.id));
+ ctx.clock.now=new Date(at(6));
+ assert((await request('ops','/admin/console/inbox')).items.some(i=>i.target===c.id&&i.status==='open'));
+ // Notes cannot be attached to records that are not open work.
+ await request('ops','/admin/console/inbox/campaign_review/00000000-0000-4000-8000-000000000000',{status:'open',version:0},404,'PATCH');
+ // Finishing the work in its own screen removes it from the inbox.
+ c=(await request('ops','/manage/campaigns/'+c.id)).campaign;
+ await request('ops','/manage/campaigns/'+c.id+'/state',{state:'approved',version:c.version,reason:'검토 완료'});
+ assert(!(await request('ops','/admin/console/inbox?view=all')).items.some(i=>i.target===c.id));
+ // Support items appear for the support role.
+ await request('rookie','/reviewer/support',{kind:'other',subject:'문의 제목',message:'문의 내용'});
+ assert((await request('support','/admin/console/inbox')).items.some(i=>i.kind==='reviewer_support'));
+ const log=await ctx.db.query("SELECT changes FROM audit_events WHERE action='inbox.update' ORDER BY created_at");
+ assert.equal(log.rows.length,2);
+});
