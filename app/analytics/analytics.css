@@ -3,14 +3,14 @@
 .an-panel-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 12px; }
 .an-panel-head h2 { margin: 0; font-size: 18px; color: var(--ink); }
 .an-period { margin: 0 0 12px; font-size: 14px; color: var(--ink-2); }
-.an-period strong { color: var(--warn); font-weight: 700; }
+.an-period strong { color: var(--warn-ink); font-weight: 700; }
 .an-notes { margin: 8px 0 0; padding-left: 16px; font-size: 13px; color: var(--ink-2); }
 .an-notes li + li { margin-top: 4px; }
 .an-empty { margin: 0; padding: 12px 0; font-size: 14px; color: var(--ink-2); }
 
 .an-filters { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; margin: 0 0 16px; }
 .an-filters label { display: grid; gap: 4px; font-size: 13px; color: var(--ink-2); }
-.an-filters select, .an-filters input { min-height: 40px; padding: 0 12px; border: 1px solid var(--line-strong); border-radius: var(--r-sm); background: var(--ivory); color: var(--ink); font: inherit; font-size: 14px; }
+.an-filters select, .an-filters input { min-height: 40px; padding: 0 12px; border: 1px solid var(--field-line); border-radius: var(--r-sm); background: var(--ivory); color: var(--ink); font: inherit; font-size: 14px; }
 
 .an-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
 .an-tiles > li { display: grid; align-content: start; gap: 4px; padding: 12px 16px; background: var(--ivory); border: 1px solid var(--line); border-radius: var(--r-sm); }
@@ -34,7 +34,7 @@
 .an-bar-track { height: 12px; background: var(--lav-l); border-radius: var(--r-sm); overflow: hidden; }
 .an-bar-track span { display: block; height: 100%; min-width: 2px; background: var(--grape); border-radius: var(--r-sm); }
 .an-bar-value { min-width: 56px; text-align: right; color: var(--ink); font-weight: 700; font-variant-numeric: tabular-nums; }
-.an-bar-value small { font-weight: 400; color: var(--ink-2); }
+.an-bar-value small, .an-counts small { font-size: var(--fs-12); font-weight: 400; color: var(--ink-2); }
 
 .an-multiples { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 16px; }
 .an-trend { margin: 0; padding: 12px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--ivory); }
@@ -73,3 +73,7 @@
   .an-panel { padding: 12px; }
   .an-bars li { grid-template-columns: minmax(64px, 96px) minmax(0, 1fr) auto; gap: 8px; }
 }
+/* Phase 08 — 40px tap area for "계산 기준" / "표로 보기" without changing the layout (footprint stays 24px) */
+.an-tiles summary, .an-trend summary { box-sizing: border-box; min-height: var(--tap); padding-block: 8px; margin-block: -8px; }
+/* Phase 08 — no bordered card inside a bordered panel (DESIGN.md): tiles in a panel become plain filled blocks */
+:is(.an-panel, .ui-panel) :is(.an-tiles > li, .an-trend, .an-recs li) { border: 0; background: var(--cream); }

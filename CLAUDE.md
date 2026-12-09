@@ -16,3 +16,11 @@ UI를 만들거나 고치기 전에 반드시 DESIGN.md를 읽고, 규칙과 다
 - 사업자 응답·보고서에 리뷰어 식별 정보, 운영 메모, 내부 단가, 다른 조직 데이터를 넣지 말 것. 다른 조직 id는 404. 내부 비용은 `cost.read`/`cost.manage`.
 - 내보내기·다운로드는 `server/analytics/exports.mjs`(CSV 수식 차단·BOM)와 기록·한도·감사를 거칠 것. 보고서는 스냅샷이며 공개 링크를 만들지 말 것. 인쇄용 HTML만으로 PDF 완료라고 하지 말 것.
 - 분석 CSS 접두어는 `an-`. 검증: `npm run test:phase07`, `npm run test:phase07-perf`, `npm run test:analytics-browser`.
+
+## 디자인 시스템 (Phase 08)
+
+- 공용 화면 조각은 `app/components/system.tsx`(`ui-` 접두어, `app/styles/system.css`)를 먼저 쓸 것. 새 색·간격·글자 크기를 만들지 말고 `base.css` 토큰을 쓸 것. 규칙: DESIGN.md, 설명: `docs/DESIGN_SYSTEM.md`.
+- 숫자·상태·인기·남은 수량을 화면에서 만들지 말 것. 로딩은 `Skeleton`, 빈 상태·오류는 `StateView`(데모 데이터로 대체 금지).
+- 보상 연출(`app/reviewer/StampGrant.tsx`)은 서버 원장의 승인 적립 뒤에만, 계정별로 한 번만, 건너뛸 수 있게, 동작 줄이기를 지켜서 보일 것. `docs/MOTION_GUIDELINES.md`.
+- 입력칸 테두리는 `--field-line`, 넘치는 표는 `ScrollArea`로 감쌀 것. `docs/ACCESSIBILITY_GUIDELINES.md`.
+- 검증: `npm run test:phase08`, `npm run build:phase02` 후 `npm run test:phase08-browser`.

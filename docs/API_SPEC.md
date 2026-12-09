@@ -12,7 +12,7 @@ Node 서버의 실제 경로는 모두 `/api/v1` 아래다. 성공 응답은 `{d
 | 운영/사업자 | GET·POST `/manage/campaigns`; GET·PATCH `/manage/campaigns/:id`; POST `/manage/campaigns/:id/{state,selection}`, `/manage/applications/:id/{note,experience}`; GET `/manage/campaigns/:id/report` |
 | 운영 전용 | GET `/admin/overview`; POST `/admin/reviews/:id/decision`, `/admin/stamps/adjust` |
 
-목록 파라미터는 `q,kind,category,state,channel,region,window,sort,lat,lng`이고 상세는 UUID다. 개발 목록은 결과 배열을 반환한다. 상용 커서·별도 지도 매장 검증 및 운영 리소스 예산은 아래 목표 계약에 속한다. [서버 라우트](../server/http.mjs)
+목록 파라미터는 `q,kind,category,state,channel,region,window,sort,lat,lng`이고 상세는 UUID다. `category`는 키 하나 또는 쉼표 목록(`cafe,restaurant,food`)을 받는다(Phase 08: 홈의 섬 하나가 서버 카테고리 여러 개를 묶기 때문). 공백·빈 키는 무시하고, 모르는 키는 아무것도 맞지 않는다. 하나만 보내던 기존 호출은 그대로 동작한다. 개발 목록은 결과 배열을 반환한다. 상용 커서·별도 지도 매장 검증 및 운영 리소스 예산은 아래 목표 계약에 속한다. [서버 라우트](../server/http.mjs)
 
 ## Phase 03 로컬 API
 

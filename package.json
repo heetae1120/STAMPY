@@ -20,7 +20,9 @@
     "test:analytics-browser": "node --test tests/analytics-browser.test.mjs",
     "test:phase06": "node --test tests/phase06.test.mjs",
     "test:phase07": "node --test tests/phase07.test.mjs",
-    "test:phase07-perf": "node --test tests/phase07-perf.test.mjs"
+    "test:phase07-perf": "node --test tests/phase07-perf.test.mjs",
+    "test:phase08": "node --test tests/phase08.test.mjs",
+    "test:phase08-browser": "node --test tests/phase08-browser.test.mjs"
   },
   "dependencies": {
     "@electric-sql/pglite": "0.6.1",

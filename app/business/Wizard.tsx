@@ -51,7 +51,7 @@ export default function Wizard({campaign,brands,venues,meta}:{campaign?:Business
  }
  return <form className="biz-wizard biz-panel" ref={form} onSubmit={save} noValidate>
    <ol className="biz-steps">{steps.map((name,i)=><li key={name}><button type="button" disabled={i>step}
-     aria-current={i===step?'step':undefined} onClick={()=>{setStep(i);setMessage('');}}>{i+1}. {name}</button></li>)}</ol>
+     aria-current={i===step?'step':undefined} data-done={i<step||undefined} onClick={()=>{setStep(i);setMessage('');}}>{i+1}. {name}</button></li>)}</ol>
    <h2 ref={heading} tabIndex={-1}>{steps[step]}</h2>
    <fieldset data-step hidden={step!==0}><legend className="biz-sr">기본 설정</legend><div className="biz-fields">
      <Select label="브랜드" name="brand_id" value={brand} options={Object.fromEntries(brands.map(b=>[b.id,b.profile.name]))} onChange={setBrand}/>

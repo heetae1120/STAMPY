@@ -1,39 +1,74 @@
 
 import { BookmarkButton } from '../reviewer/Discovery';
-import { useMemo,useState } from 'react';
+import { useEffect,useMemo,useState } from 'react';
 import { Link,useLocation,navigate } from '../router';
 import { Sticker } from '../art/Sticker';
-import { STICKERS } from '../data/catalog';
+import { CATEGORIES, STICKERS } from '../data/catalog';
+import { StampIcon } from '../components/ui';
+import { StateView } from '../components/system';
+import { CampaignPhoto, ServerCampaignCard } from './CampaignCard';
+import { ISLAND_SERVER } from './islands';
 import { NaverExperienceMap } from '../components/map/NaverExperienceMap';
 import type { MapItem } from '../api/demo';
 import { ActionForm,Area,Field,Select } from './forms';
 import { api, label, channels, kinds, categories, timing, timeKeys, displayTime, type Actor,type Campaign,type ChannelKey } from './model';
 
+// Why the application form is or is not shown. Every date comes from the campaign record.
+function StateNote({c}:{c:Campaign}){
+ if(c.application)return <p className="notice ok">이미 신청한 체험단이에요 · {label(c.application.status)}. 진행 상황은 마이페이지에서 확인해요.</p>;
+ if(c.state==='open')return <p className="notice info">모집 중 · {displayTime(c.recruit_end)}에 모집이 끝나요.</p>;
+ if(c.state==='scheduled')return <p className="notice info">모집 예정 · {displayTime(c.recruit_start)}부터 신청할 수 있어요.</p>;
+ return <p className="notice warn"><span>{label(c.state)} · 신청을 받지 않는 체험단이에요. <Link to="/experiences?state=open">모집 중인 체험단 보기</Link></span></p>;
+}
+
+// Mobile shortcut to the form. Hidden once the form itself is on screen, so one primary button shows at a time.
+function ApplyJump(){
+ const [hidden,setHidden]=useState(false);
+ useEffect(()=>{
+  const form=document.getElementById('application-form');
+  if(!form||!('IntersectionObserver' in window))return;
+  const io=new IntersectionObserver(([e])=>setHidden(e.isIntersecting));io.observe(form);return()=>io.disconnect();
+ },[]);
+ return <div className="p2-apply" hidden={hidden}><button type="button" className="btn btn-primary btn-block" onClick={()=>{
+   const form=document.getElementById('application-form');
+   form?.scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
+   form?.querySelector<HTMLElement>('select,input,textarea,a')?.focus({preventScroll:true});
+ }}>체험단 신청하기</button></div>;
+}
+
 export function CampaignDetails({c,actor,reload,bookmarked}:{c:Campaign;actor?:Actor;reload:()=>void;bookmarked?:boolean}){
  const d=c.details, visit=d.visit, delivery=d.delivery;
  const sticker=STICKERS.find(s=>s.id===c.sticker_id);
+ const checks=[...d.eligibility,...d.conditions,...d.notices];
+ const canApply=c.state==='open'&&!c.application;
  return <article className="p2-detail">
   <Link to="/experiences">← 체험단 목록</Link>
-  <header><p className="eyebrow">{d.brand} · {kinds[c.kind]}</p><h1 className="h1">{c.title}</h1>
-   <p>{label(c.state)} · 신청 {c.applicants??0}명 / 모집 {c.quota}명{c.application?' · '+label(c.application.status):''}</p></header>
-  {bookmarked!==undefined&&<BookmarkButton key={c.id} id={c.id} saved={bookmarked} reload={reload}/>}
-  {d.image&&<img className="p2-image" src={d.image} alt={c.title} referrerPolicy="no-referrer"/>}
+  <header className="p2-detail-head">
+   <div className="p2-detail-photo"><CampaignPhoto c={c} alt={c.title} size={96}/></div>
+   <div>
+    <p className="eyebrow">{d.brand} · {kinds[c.kind]}</p><h1 className="h1">{c.title}</h1>
+    <p>{label(c.state)} · 신청 {c.applicants??0}명 / 모집 {c.quota}명{c.application?' · '+label(c.application.status):''}</p>
+    <StateNote c={c}/>
+    {bookmarked!==undefined&&<BookmarkButton key={c.id} id={c.id} saved={bookmarked} reload={reload}/>}
+   </div>
+  </header>
   <div className="p2-grid">
-    <section className="card p2-panel"><h2>제공 상품과 혜택</h2><p>{d.offer}</p><p>{d.benefit}</p>
-    <p>스탬프 {c.stamps}개 {sticker&&<>· {sticker.name} <Sticker art={sticker.art} size={32}/></>}</p></section>
+    <section className="card p2-panel"><h2>제공 상품과 혜택</h2>{d.offer&&<p>{d.offer}</p>}{d.benefit&&<p>{d.benefit}</p>}
+    <p className="p2-reward"><StampIcon size={20}/> 스탬프 <b className="num">{c.stamps}</b>개 {sticker&&<>· {sticker.name} 스티커 <Sticker art={sticker.art} size={32}/></>}</p></section>
     <section className="card p2-panel"><h2>진행 일정</h2><dl className="p2-facts">{timeKeys.map(k=><div key={k}><dt>{timing[k]}</dt><dd>{displayTime(c[k])}</dd></div>)}</dl></section>
     {visit&&<section className="card p2-panel"><h2>방문 안내</h2><p>{d.venue} · {visit.address}</p>
     <p>{visit.hours} · {visit.reservation?'예약 필요':'예약 불필요'} · 동반 {visit.companions}명까지</p>
-    <p>제외 요일 {visit.excludedDays.map(i=>'일월화수목금토'[i]).join(', ')||'없음'}</p>
-    <p>{visit.menu} · 추가 비용 {visit.extraCost}</p>{visit.naverUrl&&<a href={visit.naverUrl} target="_blank" rel="noreferrer">네이버 지도 열기</a>}</section>}
-    {delivery&&<section className="card p2-panel"><h2>배송 안내</h2><p>{delivery.method} · 예정 {displayTime(delivery.expectedAt)}</p><p>배송비 부담 {delivery.feePayer==='brand'?'브랜드':'리뷰어'}</p><p>{delivery.options.join(' · ')}</p></section>}
-    <section className="card p2-panel"><h2>리뷰 미션</h2><ul>{d.mission.map(m=><li key={m}>{m}</li>)}</ul>
+    {visit.excludedDays.length>0&&<p>방문 불가 요일 {visit.excludedDays.map(i=>'일월화수목금토'[i]).join(', ')}</p>}
+    {(visit.menu||visit.extraCost)&&<p>{[visit.menu,visit.extraCost&&'추가 비용 '+visit.extraCost].filter(Boolean).join(' · ')}</p>}
+    {visit.naverUrl&&<a href={visit.naverUrl} target="_blank" rel="noreferrer">네이버 지도 열기<span className="sr-only"> (새 창)</span></a>}</section>}
+    {delivery&&<section className="card p2-panel"><h2>배송 안내</h2><p>{delivery.method} · 예정 {displayTime(delivery.expectedAt)}</p><p>배송비 부담 {delivery.feePayer==='brand'?'브랜드':'리뷰어'}</p>{delivery.options.length>0&&<p>{delivery.options.join(' · ')}</p>}</section>}
+    <section className="card p2-panel"><h2>리뷰 미션</h2>{d.mission.length>0&&<ul>{d.mission.map(m=><li key={m}>{m}</li>)}</ul>}
       <p>채널 {c.channels.map(x=>channels[x]).join(' · ')}</p>{d.keywords.length>0&&<p>필수 키워드 {d.keywords.join(' · ')}</p>}</section>
-    <section className="card p2-panel"><h2>신청 전 확인</h2><ul>{[...d.eligibility,...d.conditions,...d.notices].map((s,i)=><li key={i}>{s}</li>)}</ul></section>
+    {checks.length>0&&<section className="card p2-panel"><h2>신청 전 확인</h2><ul>{checks.map((s,i)=><li key={i}>{s}</li>)}</ul></section>}
   </div>
-  <div className="p2-grid">{d.gallery.map(src=><img className="p2-image" key={src} src={src} alt={c.title+' 상세'} referrerPolicy="no-referrer"/>)}</div>
-  {c.state==='open'&&!c.application&&<div className="p2-apply"><button type="button" className="btn btn-primary" onClick={()=>document.getElementById('application-form')?.scrollIntoView()}>체험단 신청하기</button></div>}
-  {c.application?<Link className="btn" to="/my">내 신청 확인</Link>:c.state==='open'&&<section id="application-form" className="card p2-panel">
+  {d.gallery.length>0&&<div className="p2-grid">{d.gallery.map(src=><img className="p2-image" key={src} src={src} alt={c.title+' 상세'} loading="lazy" referrerPolicy="no-referrer"/>)}</div>}
+  {canApply&&<ApplyJump/>}
+  {c.application?<Link className="btn" to="/my">내 신청 확인</Link>:canApply&&<section id="application-form" className="card p2-panel">
    <h2>체험단 신청</h2>
    {actor?.role==='reviewer'?<ActionForm button="신청 제출" onDone={reload} run={f=>api('/campaigns/'+c.id+'/applications',{...Object.fromEntries(f),agree:f.has('agree')})}>
     <Select label="콘텐츠 채널" name="channel" options={Object.fromEntries(c.channels.map(k=>[k,channels[k]]))}/>
@@ -46,12 +81,42 @@ export function CampaignDetails({c,actor,reload,bookmarked}:{c:Campaign;actor?:A
  </article>;
 }
 
+const kindNames:Record<string,string>=kinds, channelNames:Record<string,string>=channels, categoryNames:Record<string,string>=categories;
+const stateNames:Record<string,string>={open:'모집 중',scheduled:'모집 예정',closed:'모집 마감'};
+const windowNames:Record<string,string>={new:'신규 7일',today:'오늘 마감',soon:'72시간 이내 마감'};
+const eligibilityNames:Record<string,string>={newcomer:'별도 자격 제한 없음',specified:'별도 조건 있음'};
+const sortNames:Record<string,string>={latest:'최신 등록순',deadline:'마감 임박순',popular:'신청자 많은 순',stamps:'스탬프 많은 순',distance:'거리순',start:'모집 시작일순'};
+const dayNames='일월화수목금토';
+// Fields behind "상세 필터". Search, category, kind and sort stay in view.
+const advanced=['channel','state','window','region','minStamps','eligibility','day','sticker'];
+
+/** A category value is one server key or an island's comma list; show the island name for the list. */
+function categoryText(value:string){
+ const island=CATEGORIES.find(x=>ISLAND_SERVER[x.id].length>1&&ISLAND_SERVER[x.id].join(',')===value);
+ return island?island.island:value.split(',').map(k=>categoryNames[k]??k).join('·');
+}
+function chipText(key:string,value:string){
+ const text={q:'검색 “'+value+'”',kind:kindNames[value],channel:channelNames[value],category:categoryText(value),state:stateNames[value],window:windowNames[value],
+  region:'지역 '+value,minStamps:'스탬프 '+value+'개 이상',eligibility:eligibilityNames[value],day:dayNames[Number(value)]+'요일 방문',
+  sticker:STICKERS.find(x=>x.id===value)?.name+' 스티커',sort:sortNames[value],lat:'',lng:''}[key];
+ return text??value;
+}
+
 export function CampaignFilters({query}:{query:URLSearchParams}){
  const {path}=useLocation();
  const [geoError,setGeoError]=useState('');
  const update=(params:URLSearchParams)=>navigate(path+(params.size?'?'+params:''),{keepScroll:true});
  const shortcuts=[['전체',''],['맞춤 추천','view=recommended'],['내 주변','view=map&sort=distance'],['오늘 마감','window=today'],['마감 임박','window=soon'],['신규 등록','window=new'],['모집 예정','state=scheduled'],['신규 참여 가능','eligibility=newcomer']];
- return <><div className="rv-explore-links rv-tags">{shortcuts.map(([name,params])=><Link className="btn btn-sm" key={name} to={path+(params?'?'+params:'')}>{name}</Link>)}</div><form className="form p2-filters" onSubmit={e=>{
+ const current=query.toString();
+ const active=[...query].filter(([k])=>!['view','lat','lng'].includes(k));
+ const openAdvanced=advanced.some(k=>query.has(k));
+ const category=query.get('category')??'';
+ const without=(key:string)=>{const p=new URLSearchParams(query);p.delete(key);if(key==='sort'&&p.has('lat')){p.delete('lat');p.delete('lng');}return path+(p.size?'?'+p:'');};
+ return <><nav className="rv-explore-links rv-tags" aria-label="빠른 필터">{shortcuts.map(([name,params])=><Link key={name} to={path+(params?'?'+params:'')} aria-current={current===params?'page':undefined}>{name}</Link>)}</nav>
+ {active.length>0&&<div className="p2-chips"><span className="p2-chips-label">적용한 필터</span><ul>{active.map(([k,v])=><li key={k}>
+   <Link to={without(k)} aria-label={chipText(k,v)+' 필터 지우기'}>{chipText(k,v)}<span aria-hidden="true">×</span></Link></li>)}</ul>
+   <Link className="p2-chips-clear" to={path+(query.get('view')?'?view='+query.get('view'):'')}>모두 지우기</Link></div>}
+ <form className="form p2-filters" onSubmit={e=>{
    e.preventDefault();const f=new FormData(e.currentTarget);const next=new URLSearchParams();
    for(const [k,v] of f)if(String(v).trim())next.set(k,String(v).trim());
    if(query.get('view'))next.set('view',query.get('view')!);
@@ -59,19 +124,23 @@ export function CampaignFilters({query}:{query:URLSearchParams}){
    update(next);
  }}>
   <Field label="검색" name="q" value={query.get('q')??''}/>
+  <Select label="카테고리" name="category" options={{'':'전체',...(category.includes(',')?{[category]:categoryText(category)}:{}),...categories}} value={category}/>
   <Select label="체험 방식" name="kind" options={{'':'전체',...kinds}} value={query.get('kind')??''}/>
-  <Select label="채널" name="channel" options={{'':'전체',...channels}} value={query.get('channel')??''}/>
-  <Select label="카테고리" name="category" options={{'':'전체',...categories}} value={query.get('category')??''}/>
-  <Select label="모집 상태" name="state" options={{'':'전체',open:'모집 중',scheduled:'모집 예정',closed:'모집 마감'}} value={query.get('state')??''}/>
-  <Select label="기획 필터" name="window" options={{'':'전체',new:'신규 7일',today:'오늘 마감',soon:'72시간 이내 마감'}} value={query.get('window')??''}/>
-  <Field label="지역" name="region" value={query.get('region')??''}/>
-  <Field label="최소 스탬프" name="minStamps" type="number" value={query.get('minStamps')??''}/>
-  <Select label="신청 자격" name="eligibility" options={{'':'모두',newcomer:'별도 자격 제한 없음',specified:'별도 조건 있음'}} value={query.get('eligibility')??''}/>
-  <Select label="방문 가능 요일" name="day" options={{'':'모두',...Object.fromEntries(Array.from('일월화수목금토',(v,i)=>[i,v]))}} value={query.get('day')??''}/>
-  <Select label="획득 스티커" name="sticker" options={{'':'모두',...Object.fromEntries(STICKERS.map(s=>[s.id,s.name+(s.category==='special'?' · 특별':'')]))}} value={query.get('sticker')??''}/>
-  <Select label="정렬" name="sort" options={{latest:'최신 등록순',deadline:'마감 임박순',popular:'신청자 많은 순',
-    stamps:'스탬프 많은 순',distance:'거리순',start:'모집 시작일순'}} value={query.get('sort')??''}/>
-  <div className="p2-row"><button className="btn btn-primary">필터 적용</button>
+  <Select label="정렬" name="sort" options={sortNames} value={query.get('sort')??''}/>
+  <details className="p2-more" open={openAdvanced}>
+   <summary>상세 필터{openAdvanced?' · '+advanced.filter(k=>query.has(k)).length+'개 적용':''}</summary>
+   <div className="p2-more-grid">
+    <Select label="채널" name="channel" options={{'':'전체',...channels}} value={query.get('channel')??''}/>
+    <Select label="모집 상태" name="state" options={{'':'전체',...stateNames}} value={query.get('state')??''}/>
+    <Select label="기획 필터" name="window" options={{'':'전체',...windowNames}} value={query.get('window')??''}/>
+    <Field label="지역" name="region" value={query.get('region')??''}/>
+    <Field label="최소 스탬프" name="minStamps" type="number" value={query.get('minStamps')??''}/>
+    <Select label="신청 자격" name="eligibility" options={{'':'모두',...eligibilityNames}} value={query.get('eligibility')??''}/>
+    <Select label="방문 가능 요일" name="day" options={{'':'모두',...Object.fromEntries(Array.from(dayNames,(v,i)=>[i,v]))}} value={query.get('day')??''}/>
+    <Select label="획득 스티커" name="sticker" options={{'':'모두',...Object.fromEntries(STICKERS.map(s=>[s.id,s.name+(s.category==='special'?' · 특별':'')]))}} value={query.get('sticker')??''}/>
+   </div>
+  </details>
+  <div className="p2-row p2-filter-actions"><button className="btn btn-primary">필터 적용</button>
    <button type="button" className="btn" onClick={()=>{
     setGeoError('');
     if(!navigator.geolocation){setGeoError('이 기기에서는 위치를 가져올 수 없어요.');return;}
@@ -80,7 +149,7 @@ export function CampaignFilters({query}:{query:URLSearchParams}){
       p.set('lat',coords.latitude.toFixed(3));p.set('lng',coords.longitude.toFixed(3));p.set('sort','distance');update(p);
     },()=>setGeoError('위치를 사용할 수 없어요. 지역을 직접 입력해 주세요.'),{timeout:8000});
    }}>내 위치 기준</button>
-   <Link to="/experiences" className="btn">초기화</Link>{geoError&&<p role="status">{geoError}</p>}</div>
+   <Link to="/experiences" className="btn btn-ghost">초기화</Link><span role="status" className="p2-geo">{geoError}</span></div>
  </form></>;
 }
 
@@ -97,20 +166,16 @@ export function CampaignResults({rows,map,query,bookmarks,refresh}:{rows:Campaig
  params.delete('view'); const listUrl='/experiences'+(params.size?'?'+params:'');params.set('view','map');
  const visible=map?rows.filter(c=>c.kind==='visit'):rows;
  return <>
-  <p className="p2-row"><Link className="btn" to={listUrl}>목록 보기</Link><Link className="btn" to={'/experiences?'+params}>네이버 지도 보기</Link></p>
-  {map&&<section className="p2-map"><p>개발 데이터 지도 · 위치는 테스트 예시입니다.</p>
+  <div className="p2-row p2-results-head"><p role="status" className="p2-count">검색 결과 <b className="num">{visible.length}</b>건</p>
+   <nav className="ui-tabs" aria-label="보기 방식"><Link to={listUrl} aria-current={!map?'page':undefined}>목록</Link><Link to={'/experiences?'+params} aria-current={map?'page':undefined}>지도</Link></nav></div>
+  {map&&<section className="p2-map" aria-label="방문형 체험단 지도"><p className="notice">개발 데이터 지도 · 위치는 테스트 예시예요.</p>
     <NaverExperienceMap items={items} selectedId={selected} onSelect={setSelected} fitKey={query.toString()} label="개발용 방문형 체험단 지도"/>
     {selected&&rows.some(c=>c.id===selected)&&<div className="rv-actions"><Link className="btn" to={'/experiences/'+selected}>{rows.find(c=>c.id===selected)?.title} 상세 보기</Link>
       {bookmarks&&<BookmarkButton key={selected} id={selected} saved={bookmarks.has(selected)} reload={refresh}/>}</div>}
   </section>}
-  <p role="status">검색 결과 {visible.length}건</p>
-  {!visible.length&&<p className="rv-empty">조건에 맞는 체험단이 없어요. <Link to="/experiences">전체 체험단 다시 보기</Link></p>}
-  <div className="p2-grid">{visible.map(c=><article key={c.id} className="card p2-panel">
-   {c.details.image&&<img className="p2-image" src={c.details.image} alt="" referrerPolicy="no-referrer"/>}
-   <p className="eyebrow">{kinds[c.kind]} · {label(c.state)}</p>
-   <h2><Link to={'/experiences/'+c.id}>{c.title}</Link></h2><p>{c.details.benefit}</p>
-   {bookmarks&&<BookmarkButton id={c.id} saved={bookmarks.has(c.id)} reload={refresh}/>}
-   <p>신청 {c.applicants}명 / 모집 {c.quota}명 · 스탬프 {c.stamps}개{c.distanceKm!=null?' · '+c.distanceKm.toFixed(1)+'km':''}</p>
-  </article>)}</div>
+  {!visible.length&&<StateView title="조건에 맞는 체험단이 없어요" actions={<><Link className="btn btn-sm" to="/experiences">전체 체험단 보기</Link><Link className="btn btn-sm btn-ghost" to="/experiences?state=scheduled">모집 예정 보기</Link></>}>
+   필터를 하나씩 지우거나 모집 예정인 체험단을 확인해 보세요.</StateView>}
+  {visible.length>0&&<ul className="xgrid p2-results">{visible.map(c=><li key={c.id}>
+   <ServerCampaignCard c={c} headingLevel={2} action={bookmarks&&<BookmarkButton id={c.id} saved={bookmarks.has(c.id)} reload={refresh}/>}/></li>)}</ul>}
  </>;
 }

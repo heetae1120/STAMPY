@@ -16,7 +16,7 @@ export function BookmarkButton({id,saved,reload}:{id:string;saved:boolean;reload
    finally{setBusy(false);}
  }}>{value?'♥ 찜 취소':'♡ 찜하기'}</button><span role="status" className="rv-action-note">{message}</span></div>;
 }
-export function Recommendations({query,saved,revision,refresh}:{query?:URLSearchParams;saved:Set<string>;revision:number;refresh:()=>void}){
+export function Recommendations({query,saved,revision,refresh}:{query?:URLSearchParams;saved?:Set<string>;revision:number;refresh:()=>void}){
  const state=useBusinessData<{rows:RecommendedCampaign[];needsInterests:boolean;restricted?:boolean}>('/reviewer/recommendations?'+(query??''),revision);
  return <section className="rv-section"><h2>나에게 맞는 체험단</h2>
   <DataState state={state} retry={refresh}>{({rows,needsInterests,restricted})=><>
@@ -28,7 +28,7 @@ export function Recommendations({query,saved,revision,refresh}:{query?:URLSearch
       <h3><Link to={'/experiences/'+c.id}>{c.title}</Link></h3>
       <p className="rv-tags">{c.reasons.slice(0,3).map(reason=><span key={reason}>{reason}</span>)}</p>
       {c.eligibility&&<p>{c.eligibility}</p>}
-      <BookmarkButton id={c.id} saved={saved.has(c.id)} reload={refresh}/>
+      {saved&&<BookmarkButton id={c.id} saved={saved.has(c.id)} reload={refresh}/>}
     </article>)}</div>
     {!query&&rows.length>3&&<Link to="/experiences?view=recommended">추천 더 보기</Link>}
   </>}</DataState>

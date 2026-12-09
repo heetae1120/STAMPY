@@ -14,7 +14,9 @@ import { BookmarkPage, Recommendations } from './Discovery';
 import { NoticeLink, Notifications, Support } from './Inbox';
 import { ReviewerAnalytics } from './Analytics';
 import { RewardDetail, RewardShop, Redemptions } from './Rewards';
-import { stage, type ReviewerData, type SavedCampaign, type Stats } from './model';
+import { stage, type ReviewerData, type SavedCampaign, type Stats as StatsData } from './model';
+import { Panel, Stat, Stats, StateView, Status, Progress } from '../components/system';
+import { StampGrant } from './StampGrant';
 
 const pages=[['/my','개요'],['/my/experiences','나의 체험단'],['/my/calendar','캘린더'],['/my/bookmarks','찜'],['/my/stickerbook','스티커북'],
  ['/rewards','리워드샵'],['/my/redemptions','교환 내역'],['/my/stats','활동 통계'],['/my/notifications','알림'],['/my/profile','프로필'],['/my/support','고객지원']];
@@ -26,21 +28,26 @@ function Next({data}:{data:ReviewerData}){
  return <p>다음 등급 {next.name} · {Object.entries(next.missing).filter(([,value])=>value>0).map(([key,value])=>
    rules[key as keyof typeof rules]+' '+(Number.isInteger(value)?value:value.toFixed(1))+(key==='mission'||key==='onTime'?'%p':'건')).join(' · ')}</p>;
 }
-function MetricGroups({stats:s}:{stats:Stats}){
- return <><dl className="rv-summary">{Object.entries({'체험단 신청':s.applications,'선정':s.selected,'활동 완료':s.completed,'미션 이행률':percent(s.missionRate),
-   '기한 준수율':percent(s.onTimeRate),'획득 스탬프':s.stamps,'획득 스티커':s.stickers}).map(([label,value])=><div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
-  <p>미션 이행률은 유효 제출의 체크 수를 필수 미션 수로 나눈 값이에요. 기한 준수율은 승인 활동 중 첫 제출이 기한 안인 비율이에요.</p>
+function MetricGroups({stats:s}:{stats:StatsData}){
+ return <><Stats label="활동 지표">
+   <Stat label="체험단 신청" value={s.applications}/><Stat label="선정" value={s.selected}/><Stat label="활동 완료" value={s.completed}/>
+   <Stat label="미션 이행률" value={percent(s.missionRate)}/><Stat label="기한 준수율" value={percent(s.onTimeRate)}/>
+   <Stat kind="stamp" label="획득 스탬프" value={s.stamps}/><Stat kind="sticker" label="획득 스티커" value={s.stickers}/>
+  </Stats>
+  <p className="rv-help">미션 이행률은 유효 제출의 체크 수를 필수 미션 수로 나눈 값이에요. 기한 준수율은 승인 활동 중 첫 제출이 기한 안인 비율이에요.</p>
   <div className="rv-tiles">{([['월별 활동',s.byMonth,(v:string)=>v],['카테고리별',s.byCategory,categoryName],
     ['채널별',s.byChannel,(v:string)=>channels[v as keyof typeof channels]],['체험 방식별',s.byKind,(v:string)=>kinds[v as keyof typeof kinds]]] as const)
-    .map(([title,counts,name])=><section className="card p2-panel" key={title}><h2>{title}</h2>
-      {Object.keys(counts).length?<ul>{Object.entries(counts).sort(([a],[b])=>b.localeCompare(a)).map(([key,value])=><li key={key}>{name(key)} · {value}건</li>)}</ul>:<p>아직 완료한 활동이 없어요.</p>}
-    </section>)}</div>
+    .map(([title,counts,name])=>{const total=Object.values(counts).reduce((a,b)=>a+b,0);
+     return <Panel key={title} title={title}>
+      {total?<div className="rv-bars">{Object.entries(counts).sort(([a],[b])=>b.localeCompare(a)).map(([key,value])=><Progress key={key} label={name(key)} value={value} max={total}/>)}</div>
+       :<p className="rv-empty">아직 완료한 활동이 없어요.</p>}
+     </Panel>;})}</div>
  </>;
 }
 function StatsPage({data,query}:{data:ReviewerData;query:URLSearchParams}){
  const {stats:s,growth:g,profile:p}=data;
  return <><h1>활동 통계와 포트폴리오</h1><p>이 화면은 내 활동 기록이에요. 프로필 공개 범위는 <Link to="/my/profile">프로필 설정</Link>에서 바꿀 수 있어요.</p>
-   <section className="card p2-panel"><h2>{p.nickname} · LV.{g.rank.level} {g.rank.name}</h2><p>{g.rank.benefits}</p><Next data={data}/>
+   <section className="ui-panel"><h2>{p.nickname} · LV.{g.rank.level} {g.rank.name}</h2><p>{g.rank.benefits}</p><Next data={data}/>
      <details><summary>등급 기준과 변경 이력</summary><ul>{g.levels.map(l=><li key={l.level}>
        LV.{l.level} {l.name} · 완료 {l.completed}회 · 승인 {l.approved}회 · 미션 {l.mission}% · 기한 준수 {l.on_time}% · 미이행 최대 {l.max_issues}건
      </li>)}</ul>{g.history.length?<ul>{g.history.map(h=><li key={h.id}>{displayTime(h.changed_at)} · LV.{h.old_level} → LV.{h.new_level}</li>)}</ul>:<p>아직 등급 변경 이력이 없어요.</p>}</details>
@@ -51,10 +58,10 @@ function StatsPage({data,query}:{data:ReviewerData;query:URLSearchParams}){
      <strong>{c.title}</strong><p>{c.brand} · {categoryName(c.category)} · {kinds[c.kind]} · {channels[c.channel as keyof typeof channels]} · {displayTime(c.date)}</p>
      {c.links.map((url,i)=><a key={i} href={url} target="_blank" rel="noopener noreferrer">콘텐츠 {i+1} 열기 </a>)}
    </li>)}</ul>:<p className="rv-empty">승인된 콘텐츠가 없어요.</p>}</section>
-   <section className="rv-section"><h2>활동 업적</h2><div className="rv-tiles">{g.achievements.map(b=><article key={b.id} className="card p2-panel">
+   <section className="rv-section"><h2>활동 업적</h2><div className="rv-tiles">{g.achievements.map(b=><article key={b.id} className="ui-panel rv-badge" data-done={b.awarded_at?'':undefined}>
      {b.image&&<img className="rv-avatar" src={b.image} alt="" referrerPolicy="no-referrer"/>}
-     <span className="rv-pill">{b.awarded_at?'획득 완료':'도전 중'}</span><h3>{b.name}</h3><p>{b.description}</p>
-     <p>{b.awarded_at?displayTime(b.awarded_at):b.progress+' / '+b.threshold}</p>
+     <Status tone={b.awarded_at?'ok':'neutral'}>{b.awarded_at?'획득 완료':'도전 중'}</Status><h3>{b.name}</h3><p>{b.description}</p>
+     {b.awarded_at?<p className="rv-help">{displayTime(b.awarded_at)} 획득</p>:<Progress label="진행" value={Math.min(b.progress,b.threshold)} max={b.threshold} kind="ok"/>}
    </article>)}</div></section>
  </>;
 }
@@ -81,27 +88,58 @@ function Stickers({data}:{data:Activity}){
      {pick.acquiredAt&&<p>획득일 {displayTime(pick.acquiredAt)} {sourceLink&&<>· <Link to={sourceLink}>관련 체험단</Link></>}</p>}</section>}
  </>;
 }
-function Dashboard({data,revision,refresh}:{data:ReviewerData;revision:number;refresh:()=>void}){
+// Stage → status tone. Colour is never the only signal: the stage text is always shown.
+const stageTone=(name:string)=>name==='리뷰 보완 요청'?'warn':name==='리뷰 작성 대기'?'grape':name==='선정 완료'?'ok':'info';
+function Dashboard({data,account,revision,refresh}:{data:ReviewerData;account?:string;revision:number;refresh:()=>void}){
  const notices=useBusinessData<Notice[]>('/reviewer/inbox',revision);
  const saved=useBusinessData<SavedCampaign[]>('/reviewer/bookmarks',revision);
  const urgent=data.applications.filter(a=>['리뷰 보완 요청','리뷰 작성 대기','선정 완료','체험 예정','체험 진행'].includes(stage(a)));
  return <>
+   {account&&<StampGrant account={account} ledger={data.ledger} stickers={data.stickers} balance={data.balance}/>}
    <header className="rv-profile"><Avatar name={data.profile.nickname} src={data.profile.avatar}/>
     <div><h1>{data.profile.nickname}님의 활동</h1><p>LV.{data.growth.rank.level} {data.growth.rank.name}</p><Next data={data}/></div>
     <Mascot pose="flag" size={76}/></header>
-   <div className="rv-tags"><Link to="/my/stamps">스탬프 {data.balance}개</Link><Link to="/my/stickerbook">스티커 {data.stickers.length}장</Link>
-     <Link to="/my/stats">완료 체험 {data.stats.completed}건</Link><Link to="/my/redemptions">리워드 교환 내역</Link><Link to="/explore">보물지도</Link></div>
-   <section className="card p2-panel"><h2>지금 해야 할 활동</h2>
-     {urgent.length?<ul>{urgent.map(a=><li key={a.id}><Link to={'/my/experiences/'+a.id}>{a.title}</Link> · {stage(a)}
-        {a.scheduled_at?' · 방문 '+displayTime(a.scheduled_at):a.review_due?' · 리뷰 마감 '+displayTime(a.review_due):''}</li>)}</ul>:<p>지금 할 일이 없어요.</p>}
-     <DataState state={notices} retry={refresh}>{rows=><ul>{rows.filter(n=>!n.read_at).slice(0,4).map(n=><li key={n.id}><NoticeLink notice={n}/></li>)}</ul>}</DataState>
-     <Link to="/my/notifications">전체 알림</Link> · <Link to="/my/calendar">활동 캘린더</Link>
-   </section>
+   <Stats label="나의 모험 요약">
+    <Stat kind="stamp" label="사용 가능 스탬프" value={data.balance} note="적립·사용 내역" to="/my/stamps"/>
+    <Stat kind="sticker" label="모은 스티커" value={data.stickers.length} note={'도감 '+STICKERS.length+'장 중'} to="/my/stickerbook"/>
+    <Stat label="완료한 체험" value={data.stats.completed} note="활동 통계" to="/my/stats"/>
+    <Stat label="진행 중인 할 일" value={urgent.length} note="체험·리뷰 단계" to="/my/experiences"/>
+   </Stats>
+   <div className="rv-dash">
+    <Panel title="지금 할 일" action={<Link to="/my/calendar">활동 캘린더</Link>}>
+     {urgent.length?<ul className="ui-rows">{urgent.map(a=><li key={a.id}>
+       <span className="ui-row-main"><Link to={'/my/experiences/'+a.id}>{a.title}</Link>
+        <span className="ui-row-meta">{a.scheduled_at?'방문 '+displayTime(a.scheduled_at):a.review_due?'리뷰 마감 '+displayTime(a.review_due):kinds[a.kind as keyof typeof kinds]}</span></span>
+       <Status tone={stageTone(stage(a))}>{stage(a)}</Status></li>)}</ul>
+      :<StateView compact level={3} title="지금 처리할 체험이 없어요" actions={<Link className="btn btn-sm" to="/experiences">체험단 찾기</Link>}>선정되거나 리뷰 보완 요청이 오면 여기에 모아 보여 드려요.</StateView>}
+    </Panel>
+    <Panel title="새 알림" action={<Link to="/my/notifications">전체 알림</Link>}>
+     <DataState state={notices} retry={refresh}>{rows=>{const unread=rows.filter(n=>!n.read_at).slice(0,4);
+       return unread.length?<ul className="ui-rows">{unread.map(n=><li key={n.id}><span className="ui-row-main"><NoticeLink notice={n}/>
+         <span className="ui-row-meta">{displayTime(n.created_at)}</span></span></li>)}</ul>:<p className="rv-empty">새 알림이 없어요.</p>;}}</DataState>
+    </Panel>
+   </div>
    <section className="rv-section"><h2>나의 체험단</h2><ActivityList rows={data.applications}/></section>
-   <Recommendations saved={new Set(saved.data?.map(x=>x.id))} revision={revision} refresh={refresh}/>
+   <Recommendations saved={saved.data?new Set(saved.data.map(x=>x.id)):undefined} revision={revision} refresh={refresh}/>
  </>;
 }
-export default function Workspace({path,query,revision,refresh}:{path:string;query:URLSearchParams;revision:number;refresh:()=>void}){
+function StampsPage({data,account}:{data:ReviewerData;account?:string}){
+ const earned=data.ledger.filter(r=>r.amount>0).reduce((a,r)=>a+r.amount,0), used=data.ledger.filter(r=>r.amount<0).reduce((a,r)=>a-r.amount,0);
+ return <>
+  {account&&<StampGrant account={account} ledger={data.ledger} stickers={data.stickers} balance={data.balance}/>}
+  <h1>스탬프 원장</h1>
+  <p>리뷰 미션이 승인되면 스탬프가 적립되고, 리워드샵에서 상품으로 교환할 수 있어요. 스탬프는 현금으로 바꾸거나 다른 사람에게 보낼 수 없어요.</p>
+  <Stats label="스탬프 요약">
+   <Stat kind="stamp" label="사용 가능" value={data.balance}/>
+   <Stat label="누적 적립" value={earned} note="환급 포함"/>
+   <Stat label="누적 사용" value={used} note="리워드 교환"/>
+  </Stats>
+  <Panel title="적립·사용 내역" action={<Link to="/rewards">리워드샵</Link>}>
+   {data.ledger.length?<LedgerList rows={data.ledger}/>:<p className="rv-empty">아직 스탬프 기록이 없어요. 리뷰 미션이 승인되면 여기에 쌓여요.</p>}
+  </Panel>
+ </>;
+}
+export default function Workspace({path,query,revision,refresh,account}:{path:string;query:URLSearchParams;revision:number;refresh:()=>void;account?:string}){
  const dashboard=useBusinessData<ReviewerData>('/reviewer/dashboard',revision);
  const id=path.startsWith('/my/experiences/')?path.split('/')[3]:null;
  return <div className="rv-workspace">
@@ -118,10 +156,10 @@ export default function Workspace({path,query,revision,refresh}:{path:string;que
      if(path==='/my/stats')return <StatsPage data={data} query={query}/>;
      if(path==='/my/notifications')return <Notifications query={query} revision={revision} refresh={refresh} profile={data.profile}/>;
      if(path==='/my/stickerbook')return <Stickers data={data}/>;
-     if(path==='/my/stamps')return <><h1>스탬프 {data.balance}개</h1><LedgerList rows={data.ledger}/></>;
+     if(path==='/my/stamps')return <StampsPage data={data} account={account}/>;
      if(path==='/my/experiences'||path==='/my/reviews')return <><h1>{path==='/my/reviews'?'나의 리뷰 미션':'나의 체험단'}</h1><ActivityList rows={
        path==='/my/reviews'?data.applications.filter(a=>a.experience_state==='completed'||a.review_status):data.applications} current={query.get('status')??''} listPath={path}/></>;
-     return <Dashboard data={data} revision={revision} refresh={refresh}/>;
+     return <Dashboard data={data} account={account} revision={revision} refresh={refresh}/>;
    }}</DataState>}
  </div>;
 }

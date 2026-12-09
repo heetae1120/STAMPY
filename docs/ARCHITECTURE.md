@@ -63,6 +63,14 @@ flowchart LR
 - PDF는 로컬 헤드리스 Chromium의 DevTools 프로토콜로 만든다(`server/reports/pdf.mjs`, 동시 2건·30초). 운영 환경에는 Chromium과 글꼴 파일이 있어야 하며, 없으면 PDF만 503이 되고 나머지는 동작한다. 규모가 커지면 렌더링을 작업자 큐로 옮긴다.
 - 자세한 내용: [분석 플랫폼](ANALYTICS_PLATFORM.md), [데이터 모델](ANALYTICS_DATA_MODEL.md).
 
+## Phase 08 화면 구조
+
+- 화면 계층: 토큰(`app/styles/base.css`) → 공용 컴포넌트(`app/components/system.tsx`, `ui-`) → 영역 스타일(`rv-`, `biz-`, `ac-`, `an-`, `p2-`) → 페이지. 영역 CSS는 토큰만 참조한다. 자세한 내용: [디자인 시스템](DESIGN_SYSTEM.md).
+- 공개 빌드와 로컬 빌드는 같은 컴포넌트를 쓰고 데이터 출처만 다르다. 공개 빌드는 데모 저장소, 로컬 빌드(`localCampaignMode`)는 API. 홈 보물지도의 섬 숫자와 링크는 `app/phase02/islands.ts`가 두 출처를 같은 섬 분류로 바꾼다.
+- 서버 변경은 하나다. `GET /campaigns`의 `category`가 쉼표로 여러 분류를 받는다(섬 하나 = 분류 여러 개). 기존 단일 값 요청은 그대로 동작한다. [API 명세](API_SPEC.md)
+- 보상 연출의 "이미 봤음" 기록은 브라우저 저장소에만 있다. 서버 원장과 지급은 바뀌지 않는다.
+- 글꼴: Pretendard를 unicode-range 조각으로 나눠 필요한 글자만 내려받는다.
+
 ## 배포 및 운영 준비
 
 스테이징에서 schema migrate → API/프론트 계약 → PG 테스트키 왕복 → 대사를 검증한다. 스키마 변경은 확장→전환→정리 순서로 이전 번들과 호환한다. 사용자-facing rollback은 이전 앱/API와 기능 플래그를 쓰고 금전·원장 이력을 되감지 않는다. 백업 복원 리허설, 알림 채널, 온콜·권한 절차, 상충 상태에 대한 대사 보고가 운영 승인 조건이다. RPO/RTO, 보관 기간, 예상 호출량과 경보 임계치는 서비스 운영자 승인 후 확정한다.

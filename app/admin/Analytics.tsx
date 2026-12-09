@@ -6,6 +6,7 @@ import { Bars, count, delta, hours, Notes, Panel, PeriodNote, rate, TrendCharts,
   type Comparison, type MetricDef, type Period, type Trends } from '../analytics/charts';
 import { can, send, type ConsoleSession } from './model';
 import { Badge, Choice, ConsoleForm, Input, TextArea } from './ui';
+import { ScrollArea } from '../components/system';
 
 // Platform analytics center. Every number comes from /admin/console/analytics; nothing is computed from demo data.
 const SECTION_LABELS:Record<string,string>={growth:'성장',retention:'재참여',business:'사업자 재진행',segments:'카테고리·지역',content:'콘텐츠',
@@ -41,9 +42,9 @@ const payers:Record<string,string>={stampy:'STAMPY',brand:'브랜드',partner:'�
 
 function Table({caption,head,rows}:{caption:string;head:string[];rows:(string|number)[][]}){
  if(!rows.length)return <p className="an-empty">표시할 기록이 없어요.</p>;
- return <div className="an-scroll"><table className="an-table"><caption>{caption}</caption>
+ return <ScrollArea className="an-scroll"><table className="an-table"><caption>{caption}</caption>
    <thead><tr>{head.map(h=><th scope="col" key={h}>{h}</th>)}</tr></thead>
-   <tbody>{rows.map((r,i)=><tr key={i}>{r.map((c,j)=>j===0?<th scope="row" key={j}>{c}</th>:<td key={j}>{c}</td>)}</tr>)}</tbody></table></div>;
+   <tbody>{rows.map((r,i)=><tr key={i}>{r.map((c,j)=>j===0?<th scope="row" key={j}>{c}</th>:<td key={j}>{c}</td>)}</tr>)}</tbody></table></ScrollArea>;
 }
 function SegmentTable({title,rows,name=(v:string)=>v}:{title:string;rows:Segment[];name?:(v:string)=>string}){
  return <Table caption={title} head={['구분','캠페인','모집 목표','유효 신청','모집 경쟁률','모집 충족률','체험 완료율','선정자 대비 승인 완료율','마감 준수율']}
@@ -134,12 +135,12 @@ interface ReportRow {id:string;kind:string;kindLabel:string;organization:string;
 function ReportHistory({revision}:{revision:number}){
  const state=useBusinessData<{items:ReportRow[]}>('/admin/console/reports',revision);
  const kst=(v:string)=>new Date(v).toLocaleString('ko-KR',{timeZone:'Asia/Seoul'});
- return <Panel title="사업자 결과 보고서 이력"><DataState state={state}>{d=>d.items.length?<div className="an-scroll"><table className="an-table">
+ return <Panel title="사업자 결과 보고서 이력"><DataState state={state}>{d=>d.items.length?<ScrollArea className="an-scroll"><table className="an-table">
    <caption>최근 100건. 보고서 내용은 사업자만 열 수 있고 여기에는 생성·다운로드 기록만 보여요.</caption>
    <thead><tr><th scope="col">보고서</th><th scope="col">사업자</th><th scope="col">생성</th><th scope="col">PDF</th><th scope="col">다운로드(PDF·CSV)</th></tr></thead>
    <tbody>{d.items.map(r=><tr key={r.id}><td>{r.title}<br/><small className="ac-note">{r.kindLabel} · {r.metric_version}</small></td><td>{r.organization}</td>
      <td>{kst(r.created_at)}</td><td>{r.pdf_status==='ready'?'생성됨':r.pdf_status==='failed'?'실패':'미생성'}{r.failed_renders>0&&' · 실패 '+r.failed_renders+'회'}</td>
-     <td>{r.pdf_downloads} · {r.csv_downloads}</td></tr>)}</tbody></table></div>:<p className="an-empty">아직 만든 보고서가 없어요.</p>}</DataState></Panel>;
+     <td>{r.pdf_downloads} · {r.csv_downloads}</td></tr>)}</tbody></table></ScrollArea>:<p className="an-empty">아직 만든 보고서가 없어요.</p>}</DataState></Panel>;
 }
 
 export default function Analytics({query,revision,refresh,session}:{query:URLSearchParams;revision:number;refresh:()=>void;session:ConsoleSession}){

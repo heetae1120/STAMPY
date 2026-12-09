@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { api, channels, kinds } from '../phase02/model';
 import { ActionForm, Area, Field, Select } from '../phase02/forms';
 import { DataState, money, useBusinessData, type Estimate, type Product } from './model';
+import { Status } from '../components/system';
 
 const options={support:{standard:'기본 지원',managed:'운영 대행'},
  production:{standard:'기본 조건',extended:'추가 촬영·제작'},service:{none:'선택 안 함',brief:'미션 기획 지원'}};
@@ -45,16 +46,16 @@ export default function Services({publicPage=false}:{publicPage?:boolean}){
        <ul>{product.configuration.features.map(feature=><li key={feature}>{feature}</li>)}</ul>
        <QuoteForm key={product.id} product={product} onResult={setEstimate}/>
      </div>
-     <div className="biz-panel" aria-live="polite"><h3>예상 비용</h3>
-       {estimate?<><p>{estimate.total===null?'상담 필요':'개발용 예시 견적'} · 참고용</p><dl className="biz-values">
+     <div className="biz-panel biz-estimate" aria-live="polite"><h3>예상 비용</h3>
+       {estimate?<><p><Status tone={estimate.total===null?'warn':'info'}>{estimate.total===null?'상담 필요':'개발용 예시 견적'}</Status> 참고용이며 계약 금액이 아니에요.</p><dl className="biz-values">
          {estimate.lines.map(line=><div key={line.label}><dt>{line.label}</dt><dd>{money(line.amount)}</dd></div>)}
-         <div><dt>예상 총비용</dt><dd><strong>{money(estimate.total)}</strong></dd></div>
-       </dl><p>{estimate.notice}</p></>:<p>조건을 입력하면 항목별 예상 비용을 확인할 수 있어요.</p>}
+         <div className="biz-total"><dt>예상 총비용</dt><dd><strong>{money(estimate.total)}</strong></dd></div>
+       </dl><p className="biz-note">{estimate.notice}</p></>:<p className="biz-note">왼쪽에서 조건을 고르고 "예상 비용 계산"을 누르면 항목별 금액이 여기에 보여요. 조건을 바꾸면 결과를 지우고 다시 계산해요.</p>}
      </div>
    </div>;
  }}</DataState>
  <section id="business-contact" className="biz-panel"><h3>상품·제휴 상담</h3>
-   {received?<p role="status">상담이 접수됐어요.</p>:<ActionForm button={estimate?'예상 비용과 함께 문의':'상담 문의 접수'} run={async f=>{
+   {received?<p role="status" className="notice ok">상담이 접수됐어요. 회신은 등록한 연락처로 보내 드려요.</p>:<ActionForm secondary={!publicPage} button={estimate?'예상 비용과 함께 문의':'상담 문의 접수'} run={async f=>{
      await api(publicPage?'/services/inquiries':'/business/inquiries',{...Object.fromEntries(f),kind:'service',estimate:estimate?.input,estimateVersion:estimate?.version});
      setReceived(true);
    }}><InquiryFields publicForm={publicPage}/></ActionForm>}

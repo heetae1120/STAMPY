@@ -3,6 +3,7 @@ import { displayTime } from '../phase02/model';
 import { DataState, useBusinessData } from '../business/model';
 import { can, number, send, type ConsoleSession } from './model';
 import { Badge, Check, ConsoleForm, Disclosure, Input, TextArea } from './ui';
+import { ScrollArea } from '../components/system';
 
 interface Item {id:string;name:string;description:string;cost:number;stock:number;per_account_limit:number|null;active:boolean;version:number;movement_total:number}
 interface Redemption {id:string;account_id:string;nickname:string;item_name:string;cost:number;status:string;decision_note:string;created_at:string;updated_at:string}
@@ -44,10 +45,10 @@ function LedgerView({account,revision,refresh,session}:{account:string;revision:
     <div className="ac-fields"><Input label="수량 (차감은 음수, 최대 ±1000)" name="amount" type="number" min={-1000} max={1000} required/></div>
     <TextArea label="보정 사유 (리뷰어 알림과 감사 로그에 남아요)" name="reason" required/>
    </ConsoleForm></Disclosure>}
-  <div className="ac-table-wrap"><table className="ac-table"><thead><tr><th>일시</th><th>구분</th><th>증감</th><th>내용</th></tr></thead>
+  <ScrollArea className="ac-table-wrap"><table className="ac-table"><thead><tr><th>일시</th><th>구분</th><th>증감</th><th>내용</th></tr></thead>
    <tbody>{l.entries.map(e=><tr key={e.id}><td>{displayTime(e.created_at)}</td><td>{sources[e.source]??e.source}</td>
     <td className="num">{e.amount>0?'+':''}{e.amount}</td><td>{e.reason}{e.campaign_title?' · '+e.campaign_title:''}{e.adjusted_by?' · '+e.adjusted_by:''}</td></tr>)}</tbody>
-  </table></div>
+  </table></ScrollArea>
  </section>}</DataState>;
 }
 export default function Rewards({query,revision,refresh,session}:{query:URLSearchParams;revision:number;refresh:()=>void;session:ConsoleSession}){
@@ -99,11 +100,11 @@ export default function Rewards({query,revision,refresh,session}:{query:URLSearc
   {can(session,'stamp.read')&&<section className="ac-panel"><h2>스탬프 원장</h2>
    <form className="ac-filters" onSubmit={e=>{e.preventDefault();navigate(link({q:String(new FormData(e.currentTarget).get('q')??''),account:''}),{replace:true,keepScroll:true});}}>
     <label>리뷰어 검색<input name="q" defaultValue={q}/></label><button className="btn btn-sm">검색</button></form>
-   <DataState state={accounts} retry={refresh}>{rows=><div className="ac-table-wrap"><table className="ac-table">
+   <DataState state={accounts} retry={refresh}>{rows=><ScrollArea className="ac-table-wrap"><table className="ac-table">
     <thead><tr><th>리뷰어</th><th>잔액</th><th>기록 수</th><th>마지막 기록</th></tr></thead>
     <tbody>{rows.map(r=><tr key={r.account_id}><td><Link to={link({account:r.account_id})} className="link">{r.nickname}</Link></td>
      <td className="num">{number(r.balance)}</td><td className="num">{r.entries}</td><td>{r.last_entry?displayTime(r.last_entry):'-'}</td></tr>)}</tbody>
-   </table></div>}</DataState>
+   </table></ScrollArea>}</DataState>
   </section>}
   {account&&can(session,'stamp.read')&&<LedgerView account={account} revision={revision} refresh={refresh} session={session}/>}
  </>;

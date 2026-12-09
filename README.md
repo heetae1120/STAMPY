@@ -14,6 +14,14 @@
 - [API 계약과 프론트 전환](docs/API_SPEC.md) · [인증과 권한](docs/AUTH_PLAN.md)
 - [주문·결제·환불](docs/PAYMENT_PLAN.md) · [개발 로드맵과 테스트](docs/DEVELOPMENT_ROADMAP.md)
 
+## Phase 08 경험 디자인·디자인 시스템
+
+STAMPY 세계관(빨간 도장 마스코트, 보물지도, 포도색 스탬프, 스티커북)을 지키면서 화면 전체를 한 디자인 시스템으로 정리했습니다. 공용 컴포넌트(`app/components/system.tsx`, `ui-` 접두어), 홈·탐색·리뷰어·사업자·관리자 화면 개선, 서버 승인 뒤 한 번만 나오는 스탬프 적립 연출, 접근성(WCAG 2.2 AA 자동 검사 위반 0)과 모바일 정리, 글꼴 분할 로딩(페이지당 전송량 약 2.7MB → 1.1MB)을 포함합니다.
+
+- [UI/UX 진단](docs/UI_UX_AUDIT.md) · [디자인 시스템](docs/DESIGN_SYSTEM.md) · [브랜드](docs/BRAND_GUIDELINES.md) · [컴포넌트](docs/UI_COMPONENTS.md) · [모션](docs/MOTION_GUIDELINES.md) · [반응형](docs/RESPONSIVE_GUIDELINES.md) · [접근성](docs/ACCESSIBILITY_GUIDELINES.md) · [사용자 여정](docs/USER_JOURNEY_MAP.md) · [이미지 요청서](docs/PHASE_08_ASSET_REQUESTS.md) · [Phase 08 보고](docs/PHASE_08_REPORT.md)
+- 화면 규칙은 [DESIGN.md](DESIGN.md), 컴포넌트 미리보기는 `/styleguide`.
+- `npm run test:phase08`, `npm run build:phase02` 후 `npm run test:phase08-browser`(`STAMPY_CHROME` 필요).
+
 ## Phase 07 분석·리포트
 
 개발 서버 기록만으로 사업자·리뷰어·운영자 분석을 계산합니다. 사업자 센터의 **성과 분석**과 캠페인 **보고서** 탭(재진행 제안, PDF·CSV 결과 보고서), 마이페이지 **활동 통계**, 관리자 콘솔 **분석 센터**(비용·예산, 데이터 정합성, 보고서 이력)를 권한에 따라 사용할 수 있습니다. 로컬 모드의 `/rewards`는 서버 원장·재고로 교환합니다.
@@ -57,7 +65,7 @@ Node.js 24에서 `npm ci` 후 `npm run dev:phase02`를 실행하세요. [개발 
 
 - `app/` — 현재 프론트엔드 (React 19 + 자체 라우터, esbuild로 페이지별 코드 분할)
   - `pages/` 홈, 소개, 이용 방법, 보물지도, 체험단 목록·상세, 리워드샵·상세, 브랜드 제휴, FAQ, 로그인, 마이페이지(`my/`), 운영 콘솔(`admin/`), 디자인 시스템(`/styleguide`)
-  - `art/` 직접 그린 SVG 일러스트: STAMPY 캐릭터, 보물지도, 카테고리 섬, 스티커 24종, 보물상자, 스탬프
+  - `art/` 직접 그린 SVG 일러스트: STAMPY 캐릭터, 보물지도, 카테고리 섬, 스티커 27종, 보물상자, 스탬프
   - `api/` 데이터 모델(`types.ts`)과 브라우저에서 실행되는 데모 어댑터(`demo.ts`)
   - `data/` 데모 카탈로그와 FAQ
 - `assets/app/` — 빌드 결과 (커밋 대상), 경로별 `*/index.html`과 `404.html`은 빌드가 생성

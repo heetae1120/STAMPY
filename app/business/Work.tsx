@@ -4,7 +4,11 @@ import {useState} from 'react';
 import { Link, navigate } from '../router';
 import { ActionForm, Area, Field, Select } from '../phase02/forms';
 import { api, asKst, categories, channels, displayTime, kinds, label, localTime, timing, timeKeys, type Meta } from '../phase02/model';
-import { DataState } from './model';
+import { auditLabels, DataState } from './model';
+
+// Which schedule steps are behind the campaign, read from its server state (not the browser clock).
+const stateOrder=['scheduled','open','closed','selecting','experiencing','reviewing','completed','archived'];
+const reachedAt:Record<string,number>={recruit_start:1,recruit_end:2,announce_at:4,experience_start:4,experience_end:5,review_due:6};
 import { CampaignAnalyticsView } from './Analytics';
 import { inquiryKinds, percent, saveCsv, Section, useBusinessData, type BusinessCampaign, type BusinessDetail, type BusinessReport, type DirectoryRecord, type WorkApplication } from './model';
 import Wizard from './Wizard';
@@ -89,11 +93,14 @@ export function CampaignWork({id,query,refresh,revision,brands,venues,meta}:{id:
    {tab==='edit'&&['draft','changes'].includes(c.state)&&<Wizard key={c.version} campaign={c} brands={brands} venues={venues} meta={meta}/>}
    {tab==='overview'&&<>
     <Section title="모집과 체험 일정"><p>{kinds[c.kind]} · {c.quota}명 모집 · {c.channels.map(k=>channels[k]).join(', ')}</p>
-      <dl className="biz-values">{timeKeys.map(k=><div key={k}><dt>{timing[k]}</dt><dd>{displayTime(c[k])}</dd></div>)}</dl>
+      <ol className="biz-timeline">{timeKeys.map(k=>{const done=stateOrder.indexOf(c.state)>=reachedAt[k];
+        return <li key={k} data-done={done?'':undefined}><span>{timing[k]}{done&&<span className="sr-only"> · 지난 단계</span>}</span><time dateTime={c[k]}>{displayTime(c[k])}</time></li>;})}</ol>
       {['draft','changes'].includes(c.state)&&<p><Link className="biz-primary" to={root+id+'?tab=edit'}>편집 및 검토 요청</Link></p>}
       {!['draft','changes'].includes(c.state)&&<Link to={'/business/inquiries?campaign='+id+'&kind=operation'}>캠페인 수정 요청</Link>}
     </Section>
-    <Section title="운영자 검토 및 활동">{audit.length?<ul>{audit.map((entry,i)=><li key={i}>{displayTime(entry.created_at)} · {entry.reason}</li>)}</ul>:<p>아직 운영 기록이 없어요.</p>}</Section>
+    <Section title="운영자 검토 및 활동">{audit.length?<ul className="ui-rows">{audit.map((entry,i)=><li key={i}>
+      <span className="ui-row-main"><b>{auditLabels[entry.action]??'운영 기록'}</b>{entry.reason&&<span className="ui-row-meta">{entry.reason}</span>}</span>
+      <time className="biz-when" dateTime={entry.created_at}>{displayTime(entry.created_at)}</time></li>)}</ul>:<p className="biz-empty-line">아직 운영 기록이 없어요.</p>}</Section>
    </>}
    {['applicants','reviews'].includes(tab)&&<form className="biz-filters" key={query.toString()} onSubmit={e=>{
      e.preventDefault();const values=new URLSearchParams({tab});

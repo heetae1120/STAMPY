@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { ScrollArea } from '../components/system';
 
 // Shared analytics presentation. Numbers arrive unrounded from the server; rounding happens only here.
 // Charts use a single grape hue, a text value next to every bar, and a data table behind every chart.
@@ -90,10 +91,10 @@ const channelNames:Record<string,string>={blog:'블로그',instagram:'인스타�
 export const channelName=(c:string)=>channelNames[c]??c;
 export function ChannelTable({rows}:{rows:ChannelRow[]}){
  if(!rows.length)return <p className="an-empty">채널별 기록이 없어요.</p>;
- return <div className="an-scroll"><table className="an-table"><caption>신청 채널별 인원과 승인 콘텐츠</caption>
+ return <ScrollArea className="an-scroll"><table className="an-table"><caption>신청 채널별 인원과 승인 콘텐츠</caption>
    <thead><tr><th scope="col">채널</th><th scope="col">유효 신청</th><th scope="col">선정</th><th scope="col">리뷰 제출</th><th scope="col">승인 완료</th><th scope="col">승인 콘텐츠 URL</th></tr></thead>
    <tbody>{rows.map(r=><tr key={r.channel}><th scope="row">{channelName(r.channel)}</th><td>{r.valid}</td><td>{r.selected}</td><td>{r.submitted}</td><td>{r.approved}</td><td>{r.approved_contents}</td></tr>)}</tbody>
- </table></div>;
+ </table></ScrollArea>;
 }
 export function Panel({title,children,actions}:{title:string;children:ReactNode;actions?:ReactNode}){
  return <section className="an-panel"><div className="an-panel-head"><h2>{title}</h2>{actions}</div>{children}</section>;

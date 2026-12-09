@@ -126,7 +126,9 @@ export async function publicCampaigns(tx,query,now) {
   const rows = (await tx.query(`SELECT c.*, ${approvedMap} AS "mapEligible", count(a.id) FILTER (WHERE a.status<>'cancelled')::int AS applicants
     FROM campaigns c LEFT JOIN applications a ON a.campaign_id=c.id
     WHERE c.state=ANY($1) GROUP BY c.id`,[publicStates])).rows;
-  const filters = ['kind','category','state'];
+  const filters = ['kind','state'];
+  // category accepts one key or a comma list (an illustrated island groups several server categories, Phase 08).
+  const categoryList = query.get('category')?.split(',').map(v=>v.trim()).filter(Boolean) ?? [];
   const q = query.get('q')?.trim().toLowerCase();
   const region = query.get('region')?.trim();
   const channel = query.get('channel');
@@ -140,6 +142,7 @@ export async function publicCampaigns(tx,query,now) {
   const remaining = c => Date.parse(c.recruit_end)-Date.parse(now);
   const result = rows.filter(c =>
     filters.every(key => !query.get(key) || query.get(key) === c[key]) &&
+    (!categoryList.length || categoryList.includes(c.category)) &&
     (!day || c.kind==='visit' && /^[0-6]$/.test(day) && !c.details.visit.excludedDays.includes(Number(day))) &&
     (!minStamps || c.stamps>=Number(minStamps)) &&
     (!eligibility || eligibility==='newcomer'&&c.details.eligibility.length===0 || eligibility==='specified'&&c.details.eligibility.length>0) &&

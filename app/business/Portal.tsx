@@ -1,10 +1,12 @@
+import { Mascot } from '../art/Mascot';
 
 import { useEffect, useState } from 'react';
 import { Link, navigate, useLocation } from '../router';
 import { ActionForm, Field, Select } from '../phase02/forms';
 import { api, channels, displayTime, label, LocalError, type Actor, type Meta, type Notice } from '../phase02/model';
-import { DataState, inquiryKinds, inquiryStates, money, percent, Section, useBusinessData, type BusinessCampaign, type Dashboard, type DirectoryRecord, type Inquiry } from './model';
+import { auditLabels, DataState, inquiryKinds, inquiryStates, money, percent, Section, useBusinessData, type BusinessCampaign, type Dashboard, type DirectoryRecord, type Inquiry } from './model';
 import Wizard from './Wizard';
+import { Stat, Stats, StateView, Status } from '../components/system';
 import Services, { InquiryFields } from './Services';
 import { Directory } from './Directory';
 import { CampaignWork } from './Work';
@@ -13,9 +15,6 @@ import { BusinessAnalytics } from './Analytics';
 const menus={business:'개요',campaigns:'캠페인',applicants:'신청자',reviews:'리뷰 콘텐츠',reports:'결과 보고서',analytics:'성과 분석',brands:'브랜드',venues:'매장',
  notifications:'알림',services:'상품·비용',inquiries:'문의',settings:'설정'};
 const statuses=['draft','pending','changes','approved','scheduled','open','closed','selecting','experiencing','reviewing','completed','cancelled','archived'];
-const events:Record<string,string>={'campaign.create':'캠페인 등록','campaign.edit':'캠페인 수정','campaign.state':'캠페인 상태 변경',
- 'application.apply':'신청 접수','application.cancel':'신청 취소','application.candidates':'선정 후보 제출','application.decision':'선정 처리',
- 'application.note':'신청 메모','experience.state':'체험 진행','experience.schedule_request':'일정 변경 요청','review.submit':'리뷰 제출','review.decision':'리뷰 검수'};
 const detailPath=(c:BusinessCampaign)=>'/business/campaigns/'+c.id;
 const progress:Record<string,number>={draft:0,changes:0,pending:1,approved:2,scheduled:2,open:3,closed:4,selecting:4,experiencing:5,reviewing:6,completed:7};
 function CampaignRows({rows,tab='overview'}:{rows:BusinessCampaign[];tab?:string}){
@@ -46,18 +45,31 @@ function DashboardView({data}:{data:Dashboard}){
    c.state==='changes'&&['운영자 보완 요청','edit'],c.pending_reviews>0&&['신규 리뷰 확인','reviews'],
  ].filter((item):item is string[]=>Array.isArray(item)).map(([name,tab])=>({c,name,tab})));
  return <>
-   {!rows.length?<div className="biz-empty">선택한 범위에 등록된 캠페인이 없어요. 브랜드와 매장을 등록하고 첫 캠페인을 시작해 보세요.</div>:
-     <dl className="biz-metrics">{Object.entries({'전체 캠페인':rows.length,'모집 중':rows.filter(c=>c.state==='open').length,
-      '진행 중':rows.filter(c=>['selecting','experiencing','reviewing'].includes(c.state)).length,'전체 유효 신청자':count('applicants'),
-      '선정 리뷰어':count('selected'),'체험 완료':count('experienced'),'리뷰 제출':count('submitted'),'승인 리뷰':count('approved'),
-      '캠페인 완료율':percent(completed/rows.length)}).map(([key,value])=><div key={key}><dt>{key}</dt><dd>{value}</dd></div>)}</dl>}
+   {!rows.length?<StateView title="선택한 범위에 등록된 캠페인이 없어요" actions={<><Link className="btn btn-sm" to="/business/brands">브랜드 등록</Link><Link className="btn btn-sm" to="/business/campaigns/new">첫 캠페인 만들기</Link></>}>
+      브랜드와 매장을 등록하고 첫 캠페인을 시작해 보세요.</StateView>:<>
+     <Stats label="캠페인 현황">
+      <Stat label="전체 캠페인" value={rows.length} to="/business/campaigns"/>
+      <Stat label="모집 중" value={rows.filter(c=>c.state==='open').length} to="/business/campaigns?state=open"/>
+      <Stat label="진행 중" value={rows.filter(c=>['selecting','experiencing','reviewing'].includes(c.state)).length} note="선정·체험·리뷰"/>
+      <Stat label="캠페인 완료율" value={percent(completed/rows.length)} note={'완료 '+completed+'건'}/>
+     </Stats>
+     <section className="biz-panel biz-flow" aria-labelledby="biz-flow-title"><h2 id="biz-flow-title">리뷰어 진행 흐름</h2>
+      <ol className="biz-funnel">{([['유효 신청자','applicants'],['선정 리뷰어','selected'],['체험 완료','experienced'],['리뷰 제출','submitted'],['승인 리뷰','approved']] as const).map(([name,key])=>
+        <li key={key}><span>{name}</span><b className="num">{count(key)}</b></li>)}</ol>
+      <p className="biz-note">선택한 브랜드·매장 범위의 전체 캠페인 합계예요. 자세한 비율은 <Link to="/business/analytics">성과 분석</Link>에서 확인해요.</p>
+     </section></>}
    <div className="biz-two">
-     <Section title="처리할 업무">{todo.length?<ul>{todo.slice(0,10).map(x=><li key={x.c.id+x.name}><Link to={detailPath(x.c)+'?tab='+x.tab}>{x.name}</Link> · {x.c.title}</li>)}</ul>:<p>대기 중인 업무가 없어요.</p>}</Section>
-     <Section title="다음 일정">{next.length?<ul>{next.map(x=><li key={x.c.id+x.label}><Link to={detailPath(x.c)}>{x.c.title}</Link> · {x.label} · {displayTime(x.at)}</li>)}</ul>:<p>다가오는 일정이 없어요.</p>}</Section>
+     <Section title="처리할 업무">{todo.length?<ul className="ui-rows">{todo.slice(0,10).map(x=><li key={x.c.id+x.name}>
+       <span className="ui-row-main"><Link to={detailPath(x.c)+'?tab='+x.tab}>{x.c.title}</Link><span className="ui-row-meta">{label(x.c.state)}</span></span>
+       <Status tone={x.name.includes('보완')||x.name.includes('임박')?'warn':'info'}>{x.name}</Status></li>)}</ul>
+       :<p className="biz-empty-line">대기 중인 업무가 없어요.</p>}</Section>
+     <Section title="다음 일정">{next.length?<ul className="ui-rows">{next.map(x=><li key={x.c.id+x.label}>
+       <span className="ui-row-main"><Link to={detailPath(x.c)}>{x.c.title}</Link><span className="ui-row-meta">{x.label}</span></span>
+       <time dateTime={x.at} className="biz-when">{displayTime(x.at)}</time></li>)}</ul>:<p className="biz-empty-line">다가오는 일정이 없어요.</p>}</Section>
    </div>
    <Section title="캠페인 현황"><CampaignRows rows={rows.slice(0,6)}/></Section>
    <div className="biz-two"><Section title="최근 활동">{data.recent.length?<ul>{data.recent.map(x=><li key={x.id}>
-     <Link to={'/business/campaigns/'+x.campaign_id}>{x.title}</Link> · {events[x.action]??'운영 기록'} · {displayTime(x.created_at)}</li>)}</ul>:<p>등록된 활동이 없어요.</p>}</Section>
+     <Link to={'/business/campaigns/'+x.campaign_id}>{x.title}</Link> · {auditLabels[x.action]??'운영 기록'} · {displayTime(x.created_at)}</li>)}</ul>:<p>등록된 활동이 없어요.</p>}</Section>
      <Section title="최근 승인 콘텐츠">{data.content.length?<ul>{data.content.map((x,i)=><li key={i}><a href={x.url} target="_blank" rel="noopener noreferrer">{x.title} · {channels[x.channel]}</a></li>)}</ul>:<p>승인된 콘텐츠가 없어요.</p>}</Section></div>
  </>;
 }
@@ -115,7 +127,7 @@ function Workspace({actor,path,query,revision,refresh}:{actor:Actor;path:string;
  return <div className="biz-shell">
    <a className="biz-skip" href="#main">본문으로 건너뛰기</a>
    <aside className="biz-sidebar">
-     <Link className="biz-brand" to="/business">STAMPY <span>사업자 센터</span></Link>
+     <Link className="biz-brand" to="/business"><Mascot pose="idle" size={34}/><b>STAMPY <span>사업자 센터</span></b></Link>
      <button type="button" className="biz-menu-toggle" aria-expanded={menu} aria-controls="biz-menu" onClick={()=>setMenu(open=>!open)}>업무 메뉴</button>
      <nav id="biz-menu" data-open={menu} aria-label="사업자 업무">{Object.entries(menus).map(([key,name])=>
        <Link key={key} to={key==='business'?'/business':'/business/'+key} aria-current={group===key?'page':undefined}>{name}</Link>)}
@@ -134,7 +146,7 @@ function Workspace({actor,path,query,revision,refresh}:{actor:Actor;path:string;
      <Link to="/campaign-ops" title="개발 계정 변경">{actor.nickname}</Link>
     </header>
     <main id="main" tabIndex={-1} className="biz-main">
-     <p className="biz-environment">개발 환경 · 테스트 데이터</p>
+     <p className="biz-environment">개발 환경 · 테스트 데이터만 사용</p>
      {listPage&&<>
        <div className="biz-page-heading"><div><h1>{group==='business'?'사업자 대시보드':menus[group as keyof typeof menus]}</h1>
          <p>캠페인의 모집, 체험 및 콘텐츠 현황을 확인하세요.</p></div><Link className="biz-primary" to="/business/campaigns/new">새 캠페인 등록</Link></div>

@@ -137,7 +137,8 @@ export function Layout({ children }: { children: ReactNode }) {
           </div>
         </footer>
       )}
-      <TabBar path={path} search={search} />
+      {/* The visitor tab bar would cover operator work on phones, so the console keeps its own section menu only. */}
+      {!isAdmin && <TabBar path={path} search={search} />}
     </>
   );
 }
